@@ -10293,7 +10293,7 @@ const InnomickData = {
         },
         {
           id: "107",
-          name: "Prime Care Service Desk Manual.pdf",
+          name: "HIS Service Desk Manual.pdf",
           type: "pdf",
           category: "User Manuals",
           subCategory: "Technical",
@@ -24979,12 +24979,12 @@ function showToast(message, type = 'success') {
 
 // Initialize on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
-  // One-time cleanup: wipe demo data saved in this browser before 17 Dec 2026 so the demo starts clean
+  // One-time cleanup: wipe DMS demo data saved in this browser before this update so the demo starts clean
   (function applyOneTimeDataReset() {
-    const STAMP = 'reset-2026-12-17';
+    const STAMP = 'reset-2026-12-17b';
     try {
       if (localStorage.getItem('innomick_dms_reset') === STAMP) return;
-      localStorage.clear();
+      Object.keys(localStorage).filter(k => k.indexOf('innomick_dms') === 0).forEach(k => localStorage.removeItem(k));
       localStorage.setItem('innomick_dms_reset', STAMP);
       indexedDB.deleteDatabase('innomick_dms_files');
     } catch (e) {}
