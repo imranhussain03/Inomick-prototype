@@ -15869,6 +15869,8 @@ const APPROVAL_LISTS = ['approvalsInbox', 'approvalsOutbox', 'approvalsHistory',
 const isAliasBranch = name => / Office$/.test(name);
 const isAliasDept = name => name === 'Managing Director Office';
 let appDataSaveTimer = null;
+// Items permanently deleted from the Recycle Bin during this visit (demo: they return on refresh)
+const dmsPurgedThisVisit = [];
 
 function scheduleSaveAppData() {
   clearTimeout(appDataSaveTimer);
@@ -15890,6 +15892,12 @@ function saveAppData() {
             if (!isAliasDept(dept)) snapshot.departmentSites[branch][dept] = list;
           });
         });
+        return;
+      }
+      if (key === 'recycleBin') {
+        const live = InnomickData.recycleBin || [];
+        const ids = new Set(live.map(i => String(i.id)));
+        snapshot.recycleBin = live.concat(dmsPurgedThisVisit.filter(i => !ids.has(String(i.id))));
         return;
       }
       snapshot[key] = InnomickData[key];
@@ -21181,6 +21189,8 @@ function deletePermanentlySelectedRecycleItems() {
     onConfirm: () => {
       const selected = new Set(ids);
       const before = InnomickData.recycleBin.length;
+      // Demo: hidden for this visit only - the saved copy keeps them, so they are back after a refresh
+      InnomickData.recycleBin.filter(i => selected.has(i.id)).forEach(i => dmsPurgedThisVisit.push(i));
       InnomickData.recycleBin = InnomickData.recycleBin.filter(i => !selected.has(i.id));
       const count = before - InnomickData.recycleBin.length;
       AppState.selectedRecycleBinItems.clear();
