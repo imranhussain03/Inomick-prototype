@@ -17396,6 +17396,7 @@ function SetupSLA({
     itemLabel: s.label
   }))))))), editing && /*#__PURE__*/React.createElement(SetupSLAModal, {
     item: editing,
+    showToast: showToast,
     onSave: d => {
       setData(data.map((s, i) => i === editing.idx ? {
         ...s,
@@ -17410,10 +17411,29 @@ function SetupSLA({
 function SetupSLAModal({
   item,
   onSave,
-  onClose
+  onClose,
+  showToast
 }) {
   const [slaDays, setSlaDays] = useState(item.slaDays);
   const [reminderDaysBefore, setReminderDaysBefore] = useState(item.reminderDaysBefore);
+  const [bad, setBad] = useState({});
+  const badStyle = k => bad[k] ? {
+    ...inp,
+    border: `1px solid ${T.err}`,
+    background: "#fef2f2"
+  } : inp;
+  const trySave = () => {
+    const e = slaFieldErrors(slaDays, reminderDaysBefore);
+    setBad(e);
+    if (e.days || e.rem) {
+      if (showToast) showToast("\u2715 " + (e.days || e.rem) + ". Nothing was saved.", "error", 7000);
+      return;
+    }
+    onSave({
+      slaDays: Number(slaDays),
+      reminderDaysBefore: Number(reminderDaysBefore)
+    });
+  };
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
@@ -17459,11 +17479,12 @@ function SetupSLAModal({
   }, /*#__PURE__*/React.createElement("label", {
     style: lbl
   }, "SLA Days *"), /*#__PURE__*/React.createElement("input", {
-    style: inp,
+    style: badStyle("days"),
     type: "number",
     min: "1",
+    step: "1",
     value: slaDays,
-    onChange: e => setSlaDays(Number(e.target.value) || 1)
+    onChange: e => setSlaDays(e.target.value)
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 10,
@@ -17477,11 +17498,12 @@ function SetupSLAModal({
   }, /*#__PURE__*/React.createElement("label", {
     style: lbl
   }, "Reminder Days Before *"), /*#__PURE__*/React.createElement("input", {
-    style: inp,
+    style: badStyle("rem"),
     type: "number",
     min: "0",
+    step: "1",
     value: reminderDaysBefore,
-    onChange: e => setReminderDaysBefore(Number(e.target.value) || 0)
+    onChange: e => setReminderDaysBefore(e.target.value)
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 10,
@@ -17507,10 +17529,7 @@ function SetupSLAModal({
       cursor: "pointer"
     }
   }, "Cancel"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => onSave({
-      slaDays,
-      reminderDaysBefore
-    }),
+    onClick: trySave,
     style: {
       padding: "8px 16px",
       borderRadius: 6,
@@ -38163,6 +38182,14 @@ function SlaRulesCard({
     showToast: showToast
   }));
 }
+// SLA days must be a whole number of 1 or more; the reminder a whole number of 0 or more and less than the days.
+function slaFieldErrors(days, rem) {
+  const whole = v => String(v).trim() !== "" && Number.isInteger(Number(v));
+  const out = {};
+  if (!whole(days) || Number(days) < 1) out.days = "Working days must be a whole number of 1 or more";
+  if (!whole(rem) || Number(rem) < 0) out.rem = "Reminder days must be a whole number of 0 or more";else if (!out.days && Number(rem) >= Number(days)) out.rem = "Reminder days must be less than the working days";
+  return out;
+}
 function TenderSlaCard({
   showToast,
   std
@@ -38185,10 +38212,25 @@ function TenderSlaCard({
   const [rows, setRows] = useState(TENDER_SLA.map(r => ({
     ...r
   })));
+  const [bad, setBad] = useState({});
   const save = () => {
+    // Check every row first; nothing is saved while any box is invalid.
+    const errs = {};
+    let first = "";
     rows.forEach((r, i) => {
-      TENDER_SLA[i].slaDays = Number(r.slaDays) || TENDER_SLA[i].slaDays;
-      TENDER_SLA[i].reminderDaysBefore = Number(r.reminderDaysBefore) || 0;
+      const e = slaFieldErrors(r.slaDays, r.reminderDaysBefore);
+      if (e.days) errs[i + "d"] = true;
+      if (e.rem) errs[i + "r"] = true;
+      if (!first && (e.days || e.rem)) first = `${r.label}: ${e.days || e.rem}`;
+    });
+    setBad(errs);
+    if (first) {
+      showToast("\u2715 " + first + ". Nothing was saved.", "error", 7000);
+      return;
+    }
+    rows.forEach((r, i) => {
+      TENDER_SLA[i].slaDays = Number(r.slaDays);
+      TENDER_SLA[i].reminderDaysBefore = Number(r.reminderDaysBefore);
     });
     // Show the saved numbers again so a cleared box never stays blank.
     setRows(TENDER_SLA.map(r => ({
@@ -38281,23 +38323,33 @@ function TenderSlaCard({
   }, /*#__PURE__*/React.createElement("input", {
     type: "number",
     min: 1,
+    step: 1,
     value: r.slaDays,
     onChange: e => setRows(rows.map((x, j) => j === i ? {
       ...x,
       slaDays: e.target.value
     } : x)),
-    style: num
+    style: bad[i + "d"] ? {
+      ...num,
+      border: `1px solid ${T.err}`,
+      background: "#fef2f2"
+    } : num
   })), /*#__PURE__*/React.createElement("td", {
     style: td
   }, /*#__PURE__*/React.createElement("input", {
     type: "number",
     min: 0,
+    step: 1,
     value: r.reminderDaysBefore,
     onChange: e => setRows(rows.map((x, j) => j === i ? {
       ...x,
       reminderDaysBefore: e.target.value
     } : x)),
-    style: num
+    style: bad[i + "r"] ? {
+      ...num,
+      border: `1px solid ${T.err}`,
+      background: "#fef2f2"
+    } : num
   })), /*#__PURE__*/React.createElement("td", {
     style: {
       ...td,
