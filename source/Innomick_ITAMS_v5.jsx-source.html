@@ -196,6 +196,12 @@ const AD=[
   {id:115,name:"IT Service Desk",email:"servicedesk@innomick.com",company:HQ,dept:""},
 ];
 const companyBranches=c=>{const t=(c||"").toLowerCase(),n=[];if(t.indexOf("- hq")>=0||t.endsWith("hq"))n.push("INHQ");if(t.indexOf("tech park")>=0)n.push("INTP");return n;};
+// Branch access: INHQ / INTP come from directory groups (each user's own branches, requestor by companyName).
+// A branch added later in Setup › Branches has no directory group yet, so it is open to every user and any directory requestor.
+const DIR_BRANCHES=["INHQ","INTP"];
+const isOpenBranch=code=>Boolean(code)&&!DIR_BRANCHES.includes(code);
+const coversBranch=(u,code)=>(u.branches||[]).includes(code)||isOpenBranch(code);
+const inBranch=(p,code)=>isOpenBranch(code)||companyBranches(p.company).includes(code);
 const initials=n=>(n||"").split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase();
 
 // ── Master lists (Setup) ──
@@ -325,7 +331,7 @@ const DEMO_REASONS=["New joiner onboarding — standard workstation kit required
 const DEMO_COMMENTS=["Verified against the IT store register — approved.","Budget available for this quarter — approved.","Stock confirmed, please proceed with delivery.","Checked with the department head — OK to proceed."];
 const DEMO_OTHER=["Wireless Presenter","Webcam (Logitech C920)","USB-C Travel Adapter","Portable SSD 1TB"];
 const DEMO_TYPES=["Webcam","USB Hub","Portable Projector","Barcode Scanner","Label Printer","Conference Speaker"];
-const demoRequestor=branch=>pickOne(AD.filter(p=>companyBranches(p.company).includes(branch)&&(p.dept||"").trim()));
+const demoRequestor=branch=>pickOne(AD.filter(p=>inBranch(p,branch)&&(p.dept||"").trim()));
 // Value for a plain text box, derived from its placeholder / label (used by click-to-fill)
 function demoValueFor(el){
   if(el.dataset&&el.dataset.demo)return pickOne(el.dataset.demo.split("|"));
@@ -403,7 +409,7 @@ function exportCsv(rows,masters,name){
 function useRequestFilters(records,user,masters){
   const [f,setF]=useState({query:""});
   const [sort,setSort]=useState({key:"lastActivity",dir:"desc"});
-  const branches=user.role==="admin"||!(user.branches&&user.branches.length)?masters.branches.slice().sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0)).map(b=>b.code):user.branches;
+  const branches=user.role==="admin"||!(user.branches&&user.branches.length)?masters.branches.slice().sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0)).map(b=>b.code):[...user.branches,...masters.branches.filter(b=>isOpenBranch(b.code)&&!user.branches.includes(b.code)).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0)).map(b=>b.code)];
   const multi=branches.length>1;
   const deptOpts=useMemo(()=>{const b=multi?f.branch:branches[0];const src=b?records.filter(r=>r.branch===b):records;
     const md=masters.departments.filter(d=>d.isActive!==false&&(!d.branch||(b?d.branch===b:branches.includes(d.branch)))).map(d=>d.title);
@@ -519,9 +525,11 @@ const ls={get:k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):und
 function CreateRequest({user,masters,records,existing,onCancel,onSubmit}){
   const isEdit=!!existing;
   const draftKey=isEdit?`assetMovement.draft.edit.${existing.id}`:"assetMovement.draft.create";
-  const myBranches=(user.branches&&user.branches.length?user.branches:masters.branches.map(b=>b.code));
-  const branchOpts=masters.branches.filter(b=>b.isActive!==false&&myBranches.includes(b.code)).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0));
-  const locked=myBranches.length===1;
+  // Own (directory) branches + any active branch added in Setup; inactive branches are hidden (an edited request keeps its own).
+  const allBranches=!(user.branches&&user.branches.length);
+  const branchOpts=masters.branches.filter(b=>(b.isActive!==false&&(allBranches||coversBranch(user,b.code)))||(existing&&b.code===existing.branch)).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0));
+  const locked=branchOpts.length===1;
+  const hasOpen=branchOpts.some(b=>isOpenBranch(b.code)&&!(user.branches||[]).includes(b.code));
   const [step,setStep]=useState(0);
   const [err,setErr]=useState(),[pickErr,setPickErr]=useState();
   const [draft,setDraft]=useState(()=>ls.get(draftKey));
@@ -534,7 +542,20 @@ function CreateRequest({user,masters,records,existing,onCancel,onSubmit}){
   useEffect(()=>{const t=setInterval(()=>ls.set(draftKey,snap.current),30000);return()=>clearInterval(t);},[draftKey]);
   // branch change → requestor must belong to the branch
   const prevBranch=useRef(X.branch);
-  useEffect(()=>{if(prevBranch.current!==X.branch&&X.requestorId){const p=AD.find(x=>x.id===X.requestorId);if(p&&!companyBranches(p.company).includes(X.branch)){setPickErr(`${p.name} belongs to "${p.company}" — please pick a requestor from the ${branchLabel(X.branch,masters)} branch.`);setX(s=>({...s,requestorId:undefined,requestorDepartment:""}));}}prevBranch.current=X.branch;},[X.branch]);
+  useEffect(()=>{if(prevBranch.current!==X.branch&&X.requestorId){const p=AD.find(x=>x.id===X.requestorId);if(p&&!inBranch(p,X.branch)){setPickErr(`${p.name} belongs to "${p.company}" — please pick a requestor from the ${branchLabel(X.branch,masters)} branch.`);setX(s=>({...s,requestorId:undefined,requestorDepartment:""}));}
+    else if(p&&!deptOptsFor(X.branch,p).includes(X.requestorDepartment))setX(s=>({...s,requestorDepartment:dirDept(p)}));}prevBranch.current=X.branch;},[X.branch]);
+  // A department the Administrator has deactivated in Setup is never offered for a new destination — even when it is the requestor's directory department.
+  const deptInactive=t=>{const k=(t||"").trim().toLowerCase();return Boolean(k)&&masters.departments.some(d=>d.isActive===false&&d.title.trim().toLowerCase()===k);};
+  const dirDept=p=>{const t=((p&&p.dept)||"").trim();return t&&!deptInactive(t)?t:"";};
+  // Destination department: active Setup departments for this branch (or all branches) + the requestor's directory department (the default)
+  function deptOptsFor(branch,p){const md=masters.departments.filter(d=>d.isActive!==false&&(!d.branch||d.branch===branch)).map(d=>d.title.trim());
+    return [...new Set([...(dirDept(p)?[dirDept(p)]:[]),...md])].sort((a,b)=>a.localeCompare(b));}
+  const curReq=X.requestorId?AD.find(x=>x.id===X.requestorId):null;
+  const deptOpts=deptOptsFor(X.branch,curReq);
+  // An edited request keeps its saved department even if it has since been deactivated.
+  if(X.requestorDepartment&&!deptOpts.includes(X.requestorDepartment)&&(!deptInactive(X.requestorDepartment)||(existing&&X.requestorDepartment===existing.departmentLabel)))deptOpts.unshift(X.requestorDepartment);
+  const deptVal=deptOpts.includes(X.requestorDepartment)?X.requestorDepartment:"";
+  const dirInactive=curReq&&(curReq.dept||"").trim()&&deptInactive(curReq.dept);
 
   const isReplace=X.requestType==="replace";
   const sup=hasSupervisor(X.branch);
@@ -545,7 +566,7 @@ function CreateRequest({user,masters,records,existing,onCancel,onSubmit}){
   const ok1=Boolean(X.requestType);
   const clash=needDetails?assetIdClashes(X.assets,records,existing&&existing.id):{};
   const ok2=X.assets.length>0&&X.assets.every(a=>a.equipmentTypeId&&(a.equipmentTypeId!==otherId||a.equipmentOther.trim())&&(!needDetails||(a.model.trim()&&a.serialNumber.trim()&&a.rfidAssetId.trim())))&&Object.keys(clash).length===0;
-  const ok3=Boolean(X.requestorId)&&Boolean(X.reason.trim());
+  const ok3=Boolean(X.requestorId)&&Boolean(deptVal)&&Boolean(X.reason.trim());
   const okStep=s=>[ok0,ok1,ok2,ok3][s];
   // Demo "Auto Fill": fill every step of the wizard in one go, then jump to the last step
   useDemoAutofill(()=>{
@@ -556,25 +577,25 @@ function CreateRequest({user,masters,records,existing,onCancel,onSubmit}){
       assets:s.assets.map(a=>{const t=a.equipmentTypeId?a:{...a,equipmentTypeId:pickOne(pool).id};const title=(masters.equipment.find(e=>e.id===t.equipmentTypeId)||{}).title||"";
         return {...t,equipmentOther:t.equipmentTypeId===otherId&&!t.equipmentOther.trim()?pickOne(DEMO_OTHER):t.equipmentOther,
           model:capture?(t.model.trim()||demoModel(title)):t.model,serialNumber:capture?(t.serialNumber.trim()||demoSerial()):t.serialNumber,rfidAssetId:capture?(t.rfidAssetId.trim()||demoRfid()):t.rfidAssetId};}),
-      requestorId:p?p.id:s.requestorId,requestorDepartment:p?p.dept:s.requestorDepartment,reason:s.reason.trim()||pickOne(DEMO_REASONS)}));
+      requestorId:p?p.id:s.requestorId,requestorDepartment:p?(dirDept(p)||deptOptsFor(s.branch,p)[0]||""):s.requestorDepartment,reason:s.reason.trim()||pickOne(DEMO_REASONS)}));
     setPickErr(undefined);setErr(undefined);setStep(3);
   });
   const pick=p=>{
     if(!p){setPickErr(undefined);setX(s=>({...s,requestorId:undefined,requestorDepartment:""}));return;}
-    if(!companyBranches(p.company).includes(X.branch)){setPickErr(`${p.name} belongs to "${p.company}" — please pick a requestor from the ${branchLabel(X.branch,masters)} branch.`);return;}
+    if(!inBranch(p,X.branch)){setPickErr(`${p.name} belongs to "${p.company}" — please pick a requestor from the ${branchLabel(X.branch,masters)} branch.`);return;}
     // Catch a missing department at pick time rather than at Submit.
     if(!(p.dept||"").trim()){setPickErr(`${p.name} has no department on their directory profile, so the destination can't be set. Pick another requestor or ask IT to update the profile.`);return;}
-    setPickErr(undefined);setX(s=>({...s,requestorId:p.id,requestorDepartment:p.dept}));
+    setPickErr(undefined);setX(s=>({...s,requestorId:p.id,requestorDepartment:dirDept(p)}));
   };
   const submit=()=>{
     try{
       if(!X.requestType)throw new Error("Request type is required.");
       if(X.assets.some(a=>!a.equipmentTypeId))throw new Error("Each asset must have an equipment type.");
       if(!X.requestorId)throw new Error("A valid requestor must be selected from directory.");
-      if(!X.requestorDepartment.trim())throw new Error("Could not determine the requestor's department from the directory.");
+      if(!deptVal.trim())throw new Error(dirInactive?`The requestor's directory department "${curReq.dept}" is inactive in Setup — choose an active destination department.`:"Could not determine the requestor's department from the directory.");
       const cl=Object.values(clash);if(cl.length)throw new Error(cl[0]);
       ls.del(draftKey);
-      onSubmit({...X,assets:X.assets.map(a=>({...a,equipmentOther:a.equipmentTypeId===otherId?a.equipmentOther.trim():""}))});
+      onSubmit({...X,requestorDepartment:deptVal,assets:X.assets.map(a=>({...a,equipmentOther:a.equipmentTypeId===otherId?a.equipmentOther.trim():""}))});
     }catch(e){setErr(e.message);setTimeout(()=>{const el=document.getElementById("formErr");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});},50);}
   };
   const today=todayD();
@@ -597,7 +618,7 @@ function CreateRequest({user,masters,records,existing,onCancel,onSubmit}){
           <select className={`select ${locked?"disabledField":""}`} value={X.branch} disabled={locked} onChange={e=>set("branch",e.target.value)}>{branchOpts.map(b=><option key={b.code} value={b.code}>{b.title}</option>)}</select>
           {branchOpts.length===0&&<div className="hint" style={{color:"#a4262c"}}>None of your branches is active — ask the Administrator to activate it in Setup › Branches.</div>}
           {locked&&<div className="hint">Locked to your branch — you can only raise requests for your own branch.</div>}
-          {myBranches.length>1&&<div className="hint">You can raise requests for any of your branches.</div>}
+          {branchOpts.length>1&&<div className="hint">You can raise requests for any of your branches{hasOpen?" — plus any active branch added in Setup › Branches":""}.</div>}
         </Field>
       </div>}
       {step===1&&<div className="formStep">
@@ -629,9 +650,9 @@ function CreateRequest({user,masters,records,existing,onCancel,onSubmit}){
         <Field label="Requestor Name" req style={{maxWidth:460}}>
           <PeoplePicker value={X.requestorId} onChange={pick} branch={X.branch}/>
           {pickErr&&<div style={{color:"#a4262c",fontSize:12,marginTop:4,fontWeight:600}}>{pickErr}</div>}
-          <div className="hint">Search Active Directory (Entra ID). Their department is captured automatically.</div>
+          <div className="hint">Search Active Directory (Entra ID). Their directory department is filled in below.</div>
         </Field>
-        <Field label={isReplace?"New Location (Department)":"Destination Department"} req sm hint="Taken automatically from the requestor's Active Directory department."><input className="input disabledField" disabled value={X.requestorDepartment||""}/></Field>
+        <Field label={isReplace?"New Location (Department)":"Destination Department"} req sm hint="Defaults to the requestor's Active Directory department — change it to another active department from Setup › Departments if needed."><select className={`select ${X.requestorId?"":"disabledField"}`} disabled={!X.requestorId} value={deptVal} onChange={e=>set("requestorDepartment",e.target.value)}>{!X.requestorId&&<option value="">Pick a requestor first</option>}{X.requestorId&&!deptVal&&<option value="">{deptOpts.length?"Select a department":"No active department for this branch"}</option>}{X.requestorId&&deptOpts.map(d=><option key={d} value={d}>{d}{curReq&&d===(curReq.dept||"").trim()?" (directory)":""}</option>)}</select>{dirInactive&&<div className="hint" style={{color:"#a4262c",fontWeight:600}}>{curReq.name}'s directory department "{curReq.dept.trim()}" is inactive in Setup › Departments — choose another destination department.</div>}</Field>
         {isReplace&&<Field label="Technician Name" req sm hint="Logged-in technician — from Active Directory."><input className="input disabledField" disabled value={existing?existing.technicianNameLabel:user.name}/></Field>}
         <Field label={isReplace?"Asset Assignment Date":"Date"} req sm hint="Set automatically to the current date."><input type="date" className="input disabledField" disabled value={today}/></Field>
         <Field label="Reason" req><textarea className="textarea" value={X.reason} onChange={e=>set("reason",e.target.value)} placeholder="Please provide detailed justification for this request..."/></Field>
@@ -846,6 +867,7 @@ function Setup({user,masters,setMasters,records,onToast}){
   const usedBy=(t,it)=>{if(!it)return "";
     if(t==="equipment"){const n=records.filter(r=>r.assets.some(a=>a.equipmentTypeId===it.id)).length;return n?`${n} request(s)`:"";}
     if(t==="branches"){const n=records.filter(r=>r.branch===it.code).length,u=USERS.filter(x=>x.branches.includes(it.code)).length,d=masters.departments.filter(x=>x.branch===it.code).length;return [n?`${n} request(s)`:"",u?`${u} user(s)`:"",d?`${d} department(s)`:""].filter(Boolean).join(", ");}
+    if(t==="departments"){const k=(it.title||"").trim().toLowerCase();const n=records.filter(r=>(r.departmentLabel||"").trim().toLowerCase()===k||(r.newLocation||"").trim().toLowerCase()===k).length;return n?`${n} request(s)`:"";}
     return "";};
   const items=masters[tab].slice().sort((a,b)=>(cfg.hasSortOrder?(a.sortOrder||0)-(b.sortOrder||0):0)||a.title.localeCompare(b.title));
   const [panel,setPanel]=useState(null); // {mode:'add'|'edit', item}
@@ -855,9 +877,12 @@ function Setup({user,masters,setMasters,records,onToast}){
   const openAdd=()=>{if(!isAdmin)return;setForm({title:"",code:"",branch:"",sortOrder:(items.reduce((m,i)=>Math.max(m,i.sortOrder||0),0)||0)+1,requiresSupervisor:true,isActive:true});setFerr();setPanel({mode:"add"});};
   const openEdit=it=>{if(!isAdmin)return;setForm({...it});setFerr();setPanel({mode:"edit",item:it});};
   const codeLocked=tab==="branches"&&panel&&panel.mode==="edit"&&Boolean(usedBy("branches",panel.item));
+  // Requests store the department by name, so an in-use department can't be renamed (same rule as delete) — deactivate it and add a new one instead.
+  const titleLocked=tab==="departments"&&panel&&panel.mode==="edit"&&Boolean(usedBy("departments",panel.item));
   const save=()=>{
     if(!isAdmin)return setFerr("Only the Administrator can change Setup lists.");
     if(!form.title||!form.title.trim())return setFerr("Title is required.");
+    if(titleLocked&&form.title.trim()!==panel.item.title.trim())return setFerr(`"${panel.item.title}" can't be renamed — it is used by ${usedBy("departments",panel.item)}. Deactivate it and add a new department instead.`);
     if(cfg.hasCode&&!(form.code||"").trim())return setFerr("Code is required.");
     if(cfg.hasCode&&!/^[A-Z0-9-]{2,10}$/.test(form.code.trim()))return setFerr("Code must be 2–10 letters, digits or hyphens.");
     if(cfg.hasCode&&masters[tab].some(x=>(x.code||"").toUpperCase()===form.code.trim().toUpperCase()&&(!panel.item||x.id!==panel.item.id)))return setFerr("A branch with this code already exists.");
@@ -873,7 +898,7 @@ function Setup({user,masters,setMasters,records,onToast}){
     setForm(f=>({...f,title:(f.title||"").trim()||t,code:cfg.hasCode?((f.code||"").trim()||c):f.code,branch:cfg.hasBranch&&!f.branch?(t.slice(0,4)==="INTP"?"INTP":t.slice(0,4)==="INHQ"?"INHQ":""):f.branch}));setFerr();},!!panel);
   const doDelete=()=>{if(!isAdmin||usedBy(tab,del))return setDel(null);setMasters(m=>({...m,[tab]:m[tab].filter(x=>x.id!==del.id)}));onToast(`"${del.title}" deleted.`,"success");setDel(null);};
   const cols=1+(cfg.hasCode?1:0)+(cfg.hasBranch?1:0)+(cfg.hasSupFlag?1:0)+(cfg.hasSortOrder?1:0)+(cfg.hasIsActive?1:0)+3;
-  const supUsers=code=>USERS.filter(u=>u.role==="supervisor"&&u.branches.includes(code)).length;
+  const supUsers=code=>USERS.filter(u=>u.role==="supervisor"&&coversBranch(u,code)).length;
   if(!isAdmin)return <section><h2 className="pageTitle">Setup</h2><ErrorBar message="Setup is available to the Administrator only."/></section>;
   const th={cursor:"default"};
   return <section>
@@ -881,6 +906,7 @@ function Setup({user,masters,setMasters,records,onToast}){
     <div className="pageDesc">Master lists used by the request forms and filters.</div>
     <div className="subTabs">{Object.keys(MASTER_CFG).map(k=><button key={k} type="button" className={`subTab ${tab===k?"subTabActive":""}`} onClick={()=>setTab(k)}>{MASTER_CFG[k].tab} ({masters[k].length})</button>)}</div>
     <div className="muted" style={{marginBottom:12}}>{cfg.desc}</div>
+    {tab==="branches"&&<div className="hint" style={{marginTop:-6,marginBottom:12}}>Branch access: Innomick HQ and Innomick Tech Park follow each user's directory branches; any other active branch added here is open to every user (requests, approvals, delivery) — inactive branches are hidden from new requests.</div>}
     <div className="card">
       <div className="cardHeadRow"><span className="cardHeadTitle">{cfg.tab}</span><Btn kind="primary" onClick={openAdd}><I.plus size={16}/> Add</Btn></div>
       <div className="tableWrap"><table className="table"><thead><tr>
@@ -907,7 +933,7 @@ function Setup({user,masters,setMasters,records,onToast}){
       <div className="panelHead"><span className="panelTitle">{panel.mode==="add"?`Add ${cfg.singular}`:`Edit ${cfg.singular}`}</span><button className="ppX" style={{width:32,height:32,fontSize:18}} onClick={()=>setPanel(null)} aria-label="Close"><I.close size={16}/></button></div>
       <div className="panelBody"><div style={{paddingTop:12,display:"flex",flexDirection:"column",gap:14}}>
         {ferr&&<ErrorBar message={ferr}/>}
-        <div><label className="fLabel">Title<span className="r">*</span></label><input className="fInput" data-demo={SETUP_DEMO[tab].join("|")} value={form.title||""} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/></div>
+        <div><label className="fLabel">Title<span className="r">*</span></label><input className="fInput" data-demo={SETUP_DEMO[tab].join("|")} disabled={titleLocked} value={form.title||""} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/>{titleLocked&&<div className="hint">Title can't change — it is used by {usedBy("departments",panel.item)}. Deactivate it and add a new department instead.</div>}</div>
         {cfg.hasCode&&<div><label className="fLabel">Code<span className="r">*</span></label><input className="fInput" placeholder="e.g. INHQ" disabled={codeLocked} value={form.code||""} onChange={e=>setForm(f=>({...f,code:e.target.value.toUpperCase()}))}/>{codeLocked&&<div className="hint">Code can't change — it is used by {usedBy("branches",panel.item)}.</div>}</div>}
         {cfg.hasSupFlag&&<div><label className="fLabel">Requires IT Supervisor</label><div className={`tgl ${form.requiresSupervisor!==false?"on":""}`} onClick={()=>setForm(f=>({...f,requiresSupervisor:f.requiresSupervisor===false}))}><span className="tglTrack"><span className="tglThumb"/></span>{form.requiresSupervisor!==false?"Yes":"No"}</div>
           <div className="hint">{form.requiresSupervisor!==false?"New requests go IT Manager → asset details → IT Supervisor (replacements go straight to the IT Supervisor).":"No IT Supervisor — new requests and replacements go to the IT Manager, with asset details captured up front."}{form.requiresSupervisor!==false&&form.code&&!supUsers(form.code)?" No IT Supervisor is assigned to this branch yet — the Administrator will need to approve its requests.":""} Requests already in progress keep their current route.</div></div>}
@@ -948,7 +974,7 @@ function App(){
   const role=user.role;
 
   // Visibility: technician → own requests; manager/supervisor → their branches; admin → all.
-  const visible=useMemo(()=>records.filter(r=>role==="technician"?r.createdByTechnicianId===user.id:role==="admin"?true:user.branches.includes(r.branch)),[records,user,role]);
+  const visible=useMemo(()=>records.filter(r=>role==="technician"?r.createdByTechnicianId===user.id:role==="admin"?true:coversBranch(user,r.branch)),[records,user,role]);
   const notifications=useMemo(()=>deriveNotifications(visible,user),[visible,user]);
   const sel=records.find(r=>r.id===selId);
 
@@ -961,19 +987,20 @@ function App(){
 
   const submitNew=f=>{
     const n=seq.current++;const now=nowISO();const sup=hasSupervisor(f.branch);const status=initialStatus(f.requestType,sup);const p=AD.find(x=>x.id===f.requestorId);
+    const dept=(f.requestorDepartment||"").trim()||p.dept;
     const capture=f.requestType==="replace"||!sup;
     const note=sup?(f.requestType==="replace"?"Replacement — asset details captured up front, skips Manager":""):TP_NOTE;
-    const r={id:n,requestId:`REQ-2026-${n}`,ticketNumber:f.ticketNumber.trim(),requestType:f.requestType,branch:f.branch,departmentLabel:p.dept,newLocation:p.dept,requestorId:p.id,requestorNameLabel:p.name,requestorEmail:p.email,technicianId:user.id,technicianNameLabel:user.name,createdByTechnicianId:user.id,requiresSupervisor:sup,status,reason:f.reason.trim(),requestDate:now,modified:now,stageEnteredAt:now,dueDate:addDays(now,SLA_DAYS),assignmentDate:capture?now:"",deliveredAt:"",confirmedAt:"",reminderRequestedAt:"",
+    const r={id:n,requestId:`REQ-2026-${n}`,ticketNumber:f.ticketNumber.trim(),requestType:f.requestType,branch:f.branch,departmentLabel:dept,newLocation:dept,requestorId:p.id,requestorNameLabel:p.name,requestorEmail:p.email,technicianId:user.id,technicianNameLabel:user.name,createdByTechnicianId:user.id,requiresSupervisor:sup,status,reason:f.reason.trim(),requestDate:now,modified:now,stageEnteredAt:now,dueDate:addDays(now,SLA_DAYS),assignmentDate:capture?now:"",deliveredAt:"",confirmedAt:"",reminderRequestedAt:"",
       assets:f.assets.map((a,i)=>({...a,id:i+1,model:capture?a.model.trim():"",serialNumber:capture?a.serialNumber.trim():"",rfidAssetId:capture?a.rfidAssetId.trim():""})),
       timeline:[{...ev("created",actor,now,f.ticketNumber.trim()),id:++EVT_ID.current},{...ev(status==="pending_manager"?"submitted_manager":"submitted_supervisor_review",actor,now,note),id:++EVT_ID.current}]};
-    setRecords(p=>[r,...p]);captureDept(p.dept,f.branch);go("dashboard");
+    setRecords(p=>[r,...p]);captureDept(dept,f.branch);go("dashboard");
     showToast(`Request ${r.requestId} submitted as ${typeLabel(f.requestType)}.`);
   };
   const saveEdit=f=>{
-    const now=nowISO();const sup=hasSupervisor(f.branch);const status=initialStatus(f.requestType,sup);const p=AD.find(x=>x.id===f.requestorId);const capture=f.requestType==="replace"||!sup;
+    const now=nowISO();const sup=hasSupervisor(f.branch);const status=initialStatus(f.requestType,sup);const p=AD.find(x=>x.id===f.requestorId);const dept=(f.requestorDepartment||"").trim()||p.dept;const capture=f.requestType==="replace"||!sup;
     setRecords(rs=>rs.map(r=>r.id!==sel.id?r:touch(r,status,[ev("change_request",actor,now,"Details updated — approval path restarted"),ev(status==="pending_manager"?"submitted_manager":"submitted_supervisor_review",actor,now,sup?(f.requestType==="replace"?"Replacement skips Manager":""):TP_NOTE)],
-      {requiresSupervisor:sup,ticketNumber:f.ticketNumber.trim(),requestType:f.requestType,branch:f.branch,departmentLabel:p.dept,newLocation:p.dept,requestorId:p.id,requestorNameLabel:p.name,requestorEmail:p.email,reason:f.reason.trim(),assignmentDate:capture?now:"",assets:f.assets.map((a,i)=>({...a,id:i+1,model:capture?a.model:"",serialNumber:capture?a.serialNumber:"",rfidAssetId:capture?a.rfidAssetId:""}))})));
-    captureDept(p.dept,f.branch);setView("detail");showToast(`Request ${sel.requestId} updated and approval path restarted.`);
+      {requiresSupervisor:sup,ticketNumber:f.ticketNumber.trim(),requestType:f.requestType,branch:f.branch,departmentLabel:dept,newLocation:dept,requestorId:p.id,requestorNameLabel:p.name,requestorEmail:p.email,reason:f.reason.trim(),assignmentDate:capture?now:"",assets:f.assets.map((a,i)=>({...a,id:i+1,model:capture?a.model:"",serialNumber:capture?a.serialNumber:"",rfidAssetId:capture?a.rfidAssetId:""}))})));
+    captureDept(dept,f.branch);setView("detail");showToast(`Request ${sel.requestId} updated and approval path restarted.`);
   };
   const doAction=(action,comment)=>{
     const r=sel;const sup=reqSup(r);
@@ -1005,7 +1032,7 @@ function App(){
   const autoStep=r=>{
     const sup=reqSup(r),now=nowISO();
     const as=u=>u?{id:u.id,name:u.name,role:u.role}:{name:"System"};
-    const mgr=USERS.find(u=>u.role==="manager"&&u.branches.includes(r.branch)),spv=USERS.find(u=>u.role==="supervisor"&&u.branches.includes(r.branch)),desk=USERS.find(u=>u.role==="servicedesk"&&u.branches.includes(r.branch)),tech=userById(r.createdByTechnicianId)||{name:r.technicianNameLabel,role:"technician"};
+    const mgr=USERS.find(u=>u.role==="manager"&&coversBranch(u,r.branch)),spv=USERS.find(u=>u.role==="supervisor"&&coversBranch(u,r.branch)),desk=USERS.find(u=>u.role==="servicedesk"&&coversBranch(u,r.branch)),tech=userById(r.createdByTechnicianId)||{name:r.technicianNameLabel,role:"technician"};
     const nx=a=>nextStatus(r.status,a,r.requestType,sup);
     switch(r.status){
       case "pending_manager":{const s=nx("manager_approve");return touch(r,s,[ev("manager_approve",as(mgr),now,s==="pending_delivery"?"Approved — ready for delivery":"Return to technician for asset details")]);}
