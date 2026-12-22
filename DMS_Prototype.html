@@ -5717,7 +5717,7 @@ select.sp-form-input.is-readonly {
 }
 
 
-/* ==== Innomick unified app header (CliniPack style, SharePoint bar removed) ==== */
+/* ==== Innomick unified app header (shared Innomick style, old top bar removed) ==== */
 .dms-app-header{height:56px!important;min-height:56px!important;padding:0 20px!important;background:#fff!important;border-bottom:1px solid #e2e8f0!important;box-shadow:0 1px 2px rgba(15,23,42,.04)!important;position:sticky!important;top:0!important;z-index:1000}
 .dms-app-header .innomick-brand-mark img{height:34px!important;width:auto!important;max-width:220px;object-fit:contain;display:block}
 .dms-app-header .dms-app-title{font-size:15px!important;font-weight:700!important;color:#007884!important;border:0!important;padding:0!important;margin:0!important;white-space:nowrap}
@@ -5752,6 +5752,37 @@ select.sp-form-input.is-readonly {
 .profile-links-row{grid-column:1/-1;flex-direction:row!important;gap:16px!important;margin-top:12px;padding-top:10px;border-top:1px solid #f1f5f9}
 .profile-action-link{font-size:12px!important;font-weight:500}
 @media (max-width:760px){.dms-app-header .dms-app-title{display:none}.dms-user-chip .duc-txt{display:none}}
+/* ==== DMS-006: tablet / phone layout (desktop above 900px is unchanged) ==== */
+.dms-nav-toggle{display:none}
+.dms-nav-backdrop{display:none}
+@media (max-width:900px){
+  html,body{max-width:100%;overflow-x:hidden}
+  .dms-app-header{padding:0 12px!important}
+  .dms-nav-toggle{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin-right:8px;border:0;border-radius:8px;background:transparent;color:#334155;cursor:pointer;flex-shrink:0}
+  .dms-nav-toggle:hover{background:#f1f5f9;color:#007884}
+  .dms-layout-body{display:block!important;width:100%}
+  .dms-sidebar{position:fixed!important;left:0;top:56px!important;height:calc(100vh - 56px)!important;width:260px!important;max-width:85vw;z-index:1200;transform:translateX(-105%);transition:transform .22s ease;box-shadow:none;overflow-y:auto}
+  body.dms-nav-open .dms-sidebar{transform:translateX(0);box-shadow:4px 0 18px rgba(15,23,42,.18)}
+  body.dms-nav-open .dms-nav-backdrop{display:block;position:fixed;left:0;right:0;top:56px;bottom:0;background:rgba(15,23,42,.35);z-index:1150}
+  .dms-content-area{width:100%;max-width:100vw;min-width:0;box-sizing:border-box;padding-left:14px!important;padding-right:14px!important;overflow-x:hidden}
+  .dms-content-area *{box-sizing:border-box}
+  /* Header row: title + buttons wrap instead of pushing off-screen */
+  .dms-content-area .content-header-row{flex-wrap:wrap;gap:10px}
+  .dms-content-area .view-main-title{min-width:0;overflow-wrap:anywhere}
+  /* Tab bars scroll inside themselves */
+  .dms-content-area .secondary-tabs-bar{flex-wrap:wrap;gap:8px;max-width:100%}
+  .dms-content-area .secondary-tabs-bar .tabs-group{overflow-x:auto;max-width:100%;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
+  /* Wide tables scroll inside their own box, not the page */
+  .dms-content-area table{max-width:none}
+  .dms-content-area :has(> table){max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .m365-side-panel,.m365-profile-flyout{max-width:100vw}
+  /* Home: category tiles flow into as many columns as fit */
+  .dms-content-area .categories-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;display:grid!important}
+  .dms-content-area .category-card{width:auto!important;min-width:0!important}
+}
+@media (max-width:600px){
+  .dms-app-header .innomick-brand-mark img{height:28px!important;max-width:150px}
+}
 </style>
 </head>
 <body>
@@ -5763,6 +5794,10 @@ select.sp-form-input.is-readonly {
        ========================================================================= -->
   <div class="dms-app-header">
     <div class="app-header-left">
+      <!-- Mobile/tablet menu button (hidden on desktop) -->
+      <button type="button" class="dms-nav-toggle" id="dmsNavToggle" aria-label="Open menu" aria-controls="dmsSidebar" aria-expanded="false" onclick="toggleDmsNav()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
       <div class="dms-brand-wrapper" style="display: flex; align-items: center; gap: 12px;">
         <div class="innomick-brand-mark" style="display: flex; align-items: center;">
           <img src="data:image/png;base64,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" alt="Innomick Technology" style="height: 32px; width: auto; object-fit: contain;">
@@ -5772,7 +5807,7 @@ select.sp-form-input.is-readonly {
     </div>
 
     <div class="app-header-right">
-      <!-- Demo user switcher (same style as CliniPack); opens the existing Switch User (Demo) flyout -->
+      <!-- Demo user switcher (shared Innomick header style); opens the existing Switch User (Demo) flyout -->
       <div class="dms-user-chip" id="userPersonaBtn" onclick="toggleM365ProfileFlyout(event)" title="Switch user (demo only)">
         <span class="duc-av" id="topbarAvatarText">FQ</span>
         <span class="duc-txt"><span class="duc-name" id="topbarUserName">User</span><span class="duc-role" id="topbarUserRole">Demo</span></span>
@@ -5787,7 +5822,7 @@ select.sp-form-input.is-readonly {
        ========================================================================= -->
   <div class="dms-layout-body">
     <!-- Left Navigation Sidebar -->
-    <aside class="dms-sidebar">
+    <aside class="dms-sidebar" id="dmsSidebar">
       <ul class="sidebar-nav-list">
         <li>
           <a class="nav-item active" data-route="home" onclick="navigateTo('home')">
@@ -5966,6 +6001,7 @@ select.sp-form-input.is-readonly {
         <span>Innomick DMS v2.4</span>
       </div>
     </aside>
+    <div class="dms-nav-backdrop" id="dmsNavBackdrop" onclick="closeDmsNav()"></div>
 
     <!-- Main Dynamic Content Workspace -->
     <main class="dms-content-area" id="mainContentContainer">
@@ -9568,7 +9604,7 @@ const InnomickData = {
         },
         {
           id: "455",
-          name: "ItemSure_Migration_Template (1).xlsx",
+          name: "Migration_Template (1).xlsx",
           type: "xlsx",
           category: "Audit Documents",
           subCategory: "-",
@@ -9578,7 +9614,7 @@ const InnomickData = {
           uploadDate: "08 October 2026",
           expireDate: "08 October 2027",
           stakeHolder: "Audit Board",
-          description: "ItemSure inventory and migration mapping matrix",
+          description: "Inventory and migration mapping matrix",
           employeeName: "Gurpreet Sandhu",
           employeeId: "EMP-10492",
           startDate: "01 October 2026",
@@ -9854,7 +9890,7 @@ const InnomickData = {
         },
         {
           id: "459",
-          name: "CliniPack_Migration_Template (6).xlsx",
+          name: "Migration_Template (6).xlsx",
           type: "xlsx",
           category: "Policies and Procedures",
           subCategory: "-",
@@ -9865,7 +9901,7 @@ const InnomickData = {
           uploadDate: "21 October 2026",
           expireDate: "-",
           stakeHolder: "Farhan Qureshi",
-          description: "CliniPack Migration Template workbook",
+          description: "Migration Template workbook",
           employeeName: "Farhan Qureshi",
           employeeId: "EMP-10021",
           startDate: "21 October 2026",
@@ -9883,8 +9919,8 @@ const InnomickData = {
           resolutionStatus: "-",
           effectiveDate: "21 October 2026",
           approvalStatus: "Approved",
-          referenceNumber: "CLIN-459",
-          vendor: "CliniPack Global",
+          referenceNumber: "MIG-459",
+          vendor: "Northwind Systems Global",
           amount: "-",
           fiscalPeriodYear: "2026",
           approvalNumber: "APP-HDO-459",
@@ -9903,7 +9939,7 @@ const InnomickData = {
           documentValidityDate: "21 October 2028",
           responsibleDepartment: "Executive Director Office",
           reviewFrequency: "Annual",
-          caseProjectName: "CliniPack System Rollout",
+          caseProjectName: "System Rollout",
           validityPeriod: "1 Year",
           expiryDate: "-",
           complianceArea: "Data Migration",
@@ -24977,11 +25013,33 @@ function showToast(message, type = 'success') {
   }, 3500);
 }
 
+// DMS-006: open/close the side menu on tablet and phone widths
+function setDmsNavOpen(open) {
+  document.body.classList.toggle('dms-nav-open', !!open);
+  const btn = document.getElementById('dmsNavToggle');
+  if (btn) {
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  }
+}
+function toggleDmsNav() { setDmsNavOpen(!document.body.classList.contains('dms-nav-open')); }
+function closeDmsNav() { setDmsNavOpen(false); }
+window.addEventListener('hashchange', closeDmsNav);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDmsNav(); });
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('.dms-sidebar .nav-item') && window.matchMedia('(max-width: 900px)').matches) {
+    // Keep the menu open when a row only expands/collapses its sub-list (My Departments, branches)
+    const item = e.target.closest('.nav-item');
+    if (!/^\s*toggle/.test(item.getAttribute('onclick') || '')) setTimeout(closeDmsNav, 0);
+  }
+});
+window.addEventListener('resize', () => { if (!window.matchMedia('(max-width: 900px)').matches) closeDmsNav(); });
+
 // Initialize on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
   // One-time cleanup: wipe DMS demo data saved in this browser before this update so the demo starts clean
   (function applyOneTimeDataReset() {
-    const STAMP = 'reset-2026-12-17b';
+    const STAMP = 'reset-2026-12-22';
     try {
       if (localStorage.getItem('innomick_dms_reset') === STAMP) return;
       Object.keys(localStorage).filter(k => k.indexOf('innomick_dms') === 0).forEach(k => localStorage.removeItem(k));
