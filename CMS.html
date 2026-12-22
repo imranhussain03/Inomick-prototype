@@ -3462,7 +3462,9 @@ function saveDemo() {
 function loadDemo() {
   try {
     // Demo data saved before the brand-neutral renames picks up the new names too
-    const raw = (localStorage.getItem(SAVE_KEY) || 'null').replace(/ERP Hosting on Azure/g, 'ERP Cloud Hosting').replace(/SharePoint Intranet Support/g, 'Intranet Portal Support');
+    const raw = (localStorage.getItem(SAVE_KEY) || 'null').replace(/ERP Hosting on Azure/g, 'ERP Cloud Hosting').replace(/SharePoint Intranet Support/g, 'Intranet Portal Support')
+      .replace(/Microsoft 365 E3 Licences/g, 'Office Productivity Suite Licences').replace(/Oracle Database Licence Renewal/g, 'Enterprise Database Licence Renewal')
+      .replace(/Microsoft Teams Rooms Licences/g, 'Meeting Room Collaboration Licences').replace(/Microsoft Dynamics 365 Licences/g, 'ERP Suite Licences');
     const d = JSON.parse(raw);
     if (!d || d.v !== 2 || !Array.isArray(d.contracts)) return false;
     ST.user = PEOPLE[d.user] ? d.user : ST.user;
