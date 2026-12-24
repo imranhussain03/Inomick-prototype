@@ -19,6 +19,11 @@ body{font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;}
 .ux-tbtn:hover{background:#F4F6F8 !important;border-color:#006B5E !important;}
 .ux-fok:hover{background:#047857 !important;border-color:#047857 !important;}
 .ux-cnb:hover{background:#006B5E !important;color:#fff !important;}
+/* Evaluation detail tab bar: stick flush under the top bar. top:0 left the main area's 20px padding open above it,
+   so the certificate (and other tab content) showed through a strip above the floating tab bar while scrolling. */
+.is-main [data-p2-tabs]{top:-20px !important;}
+@media (max-width:900px){.is-main [data-p2-tabs]{top:-12px !important;}}
+@media print{#demo-autofill-chip,.is-guide-btn,[data-p2-tabs]{display:none !important;}}
 /* ITE-020: small screens. Sidebar becomes an off-canvas drawer; desktop is unchanged. */
 .is-burger{display:none;}
 @media (max-width:900px){
@@ -376,7 +381,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 </script>
 <script>
-// Item Master (SIC) — [SIC, GP Number, Item Name, categoryId, Code Status, isActive]
+// Item Master — [SIC, GP Number, Item Name, categoryId, Code Status, isActive]
 window.LIVE_ITEMS=[["1020213000101","","Dental Impression Tray Medium",1001,"Active",1],["1020213000102","","Prophylaxis Paste Mint 200g",1001,"Active",1],["1020208060101","","SYRINGE 3ML LUER LOCK",1002,"Active",1],["1020208060102","","Syringe 20ml Luer Lock",1002,"Active",1],["1020208050101","","Hypodermic Needle 18G x 1.5in",1003,"Active",1],["1020208050102","","HYPODERMIC NEEDLE 25G X 1IN",1003,"Active",1],["1020208030101","","IV Administration Set 20 Drops",104,"Active",1],["1020208030102","","IV Extension Line 150cm",104,"Active",1],["1020203030101","GP-2025-063","ALLERGEN SKIN PRICK TEST LANCET",1004,"Active",1],["1020203030102","","Allergen Panel Control Solution",1004,"Active",1],["1020203010101","","Urine Reagent Strips 10 Parameter",301,"None",1],["1020203010102","","PREGNANCY TEST CASSETTE HCG",301,"Active",1],["1020203020101","","Blood Pressure Cuff Adult Reusable",1005,"Active",1],["1020203020102","","Blood Pressure Cuff Pediatric Disposable",1005,"Active",1],["1020203040101","","BLOOD GLUCOSE TEST STRIPS (50)",302,"Active",1],["1020203040102","","Safety Lancet 28G",302,"Active",1],["1020204070101","","Gauze Swab 10x10cm 8-Ply Sterile",1006,"Active",1],["1020204070102","GP-2025-126","GAUZE ROLL 90CM X 100M",1006,"Active",1],["1020204110101","","Forced-Air Warming Blanket Adult",1007,"Active",1],["1020204110102","","Forced-Air Warming Blanket Pediatric",1007,"Active",1],["1020204020101","","PLASTER OF PARIS BANDAGE 10CM",1008,"Active",1],["1020204020102","","Orthopaedic Padding 15cm",1008,"None",1],["1020204010101","","Disposable Plastic Apron White",1009,"Active",1],["1020204010102","","ISOLATION APRON FLUID-RESISTANT",1009,"Active",1],["1020204040101","","Adult Diaper Large",1010,"Active",1],["1020204040102","","Underpad 60x90cm",1010,"Active",1],["1020204090101","GP-2025-189","FACE MASK 3-PLY EAR LOOP",1011,"Active",1],["1020204090102","","N95 Respirator Mask",1011,"Active",1],["1020204100101","","Transparent Film Dressing 6x7cm",103,"Active",1],["1020204100102","","FOAM DRESSING BORDERED 10X10CM",103,"Active",1],["1020204080101","","Surgical Gown Reinforced Large",1012,"Active",1],["1020204080102","","Isolation Gown Level 2",1012,"Active",1],["1020204050101","","SURGICAL DRAPE UNIVERSAL PACK",1013,"None",1],["1020204050102","","Fenestrated Drape 75x90cm",1013,"Active",1],["1030500000101","","Hand Towel Paper Interfold",1014,"Active",1],["1030500000102","GP-2025-252","WASTE BAG YELLOW CLINICAL 90L",1014,"Active",1],["1030400000101","","Tap Aerator Anti-Legionella",1015,"Active",1],["1030400000102","","Pipe Sealant Tape 12mm",1015,"Active",1],["1040300000101","","BRANDED PEN BLUE INK",1016,"Active",1],["1040300000102","","Health Awareness Leaflet A5",1016,"Active",1],["1020210040101","","Foley Catheter 2-Way 14Fr Silicone",1018,"Active",1],["1020210040102","","FOLEY CATHETER 3-WAY 20FR",1018,"Active",1],["1020210070101","","Embryo Culture Dish 4-Well",1019,"Active",1],["1020210070102","","Oocyte Retrieval Needle 17G",1019,"None",1],["1020210140101","GP-2025-315","SUCTION CATHETER 12FR WITH CONTROL",1020,"Active",1],["1020210140102","","Closed Suction Catheter 14Fr",1020,"Active",1],["1020210190101","","Enzymatic Instrument Detergent 5L",1021,"Active",1],["1020210190102","","ALCOHOL-BASED SURFACE WIPES",1021,"Active",1],["1020210020101","","Coronary Guide Wire 0.014in",1022,"Active",1],["1020210020102","","Diagnostic Catheter 6F JL4",1022,"Active",1],["1020210050101","","STEAM INDICATOR STRIP CLASS 5",1023,"Active",1],["1020210050102","","Bowie-Dick Test Pack",1023,"Active",1],["1020210150101","","Suction Tubing 6mm x 3m",1024,"Active",1],["1020210150102","GP-2025-378","YANKAUER SUCTION SET",1024,"Active",1],["1020210030101","","Nasogastric Tube 12Fr",1025,"None",1],["1020210030102","","Enteral Feeding Set Pump",1025,"Active",1],["1020210010101","","UTERINE CURETTE STERILE",1026,"Active",1],["1020210010102","","Dermal Curette 4mm",1026,"Active",1],["1020210080101","","Nelaton Catheter 10Fr",1027,"Active",1],["1020210080102","","NELATON CATHETER 14FR",1027,"Active",1],["1020210170101","","Umbilical Catheter 3.5Fr",1028,"Active",1],["1020210170102","","Umbilical Cord Clamp",1028,"Active",1],["1020210120101","GP-2025-441","STERILIZATION POUCH 90X250MM",1029,"Active",1],["1020210120102","","Sterilization Reel 200mm x 200m",1029,"Active",1],["1020210180101","","Microneedling Cartridge 12-Pin",1030,"Active",1],["1020210180102","","COSMETIC COTTON PAD",1030,"None",1],["1020210110101","","Plasma Sterilization Pouch 150mm",1031,"Active",1],["1020210110102","","Plasma Sterilization Reel 250mm",1031,"Active",1],["1020211010101","","CLOSED WOUND DRAIN 14FR",1032,"Active",1],["1020211010102","","Chest Drainage System Single",1032,"Active",1],["1020211070101","","Biopsy Forceps Endoscopic 2.3mm",1033,"Active",1],["1020211070102","GP-2025-504","ENDOSCOPE BITE BLOCK ADULT",1033,"Active",1],["1020211060101","","Polypropylene Mesh 15x15cm",1034,"Active",1],["1020211060102","","Hernia Mesh Lightweight 10x15cm",1034,"Active",1],["1020211040101","","ABSORBABLE SUTURE 2-0 BRAIDED",202,"Active",1],["1020211040102","","Non-Absorbable Suture 3-0 Monofilament",202,"Active",1],["1020211090101","","Vascular Graft 8mm",1035,"None",1],["1020211090102","","VESSEL LOOP ASSORTED",1035,"Active",1],["1020211080101","","Haemostatic Gelatin Sponge",1036,"Active",1],["1020211080102","","Oxidised Cellulose Haemostat 5x7cm",1036,"Active",1],["1020211030101","GP-2025-567","LAPAROSCOPIC TROCAR 10MM",201,"Active",1],["1020211030102","","Laparoscopic Clip Applier Disposable",201,"Active",1],["1020201050101","","Breathing Circuit Adult 1.8m",203,"Active",1],["1020201050102","","HME FILTER ADULT",203,"Active",1],["1020201140101","","Spinal Needle 25G Pencil Point",1037,"Active",1],["1020201140102","","Spinal Needle 22G Quincke",1037,"Active",1],["1020201010101","","MANUAL RESUSCITATOR ADULT",1038,"Active",1],["1020201010102","","Oxygen Mask Adult with Tubing",1038,"None",1],["1020201060101","","CVC Kit Triple Lumen 7Fr",1039,"Active",1],["1020201060102","GP-2025-630","CVC KIT DOUBLE LUMEN 7FR",1039,"Active",1],["1020201090101","","Oropharyngeal Airway Size 3",1040,"Active",1],["1020201090102","","Laryngeal Mask Airway Size 4",1040,"Active",1],["1020201080101","","ENDOTRACHEAL TUBE CUFFED 7.5MM",1041,"Active",1],["1020201080102","","Endotracheal Tube Uncuffed 4.0mm",1041,"Active",1],["1020201020101","","Epidural Catheter 20G",1042,"Active",1],["1020201020102","","NERVE BLOCK CATHETER KIT",1042,"Active",1],["1020201070101","","Epidural Set 18G Complete",1043,"Active",1],["1020201070102","","Combined Spinal-Epidural Set",1043,"Active",1],["1020201040101","GP-2025-693","HUMIDIFIER CHAMBER AUTO-FILL",1044,"None",1],["1020201040102","","Heated Breathing Circuit Infant",1044,"Active",1],["1021000000101","","Medical Oxygen Cylinder 10L",1045,"Active",1],["1021000000102","","NITROUS OXIDE CYLINDER 10L",1045,"Active",1],["1020900000101","","Disposable Cup 200ml",1046,"Active",1],["1020900000102","","Food Container 750ml with Lid",1046,"Active",1],["1021100000101","","BEDSIDE LOCKER STANDARD",1047,"Active",1],["1021100000102","","Overbed Table Adjustable",1047,"Active",1],["1020800000101","","SpO2 Extension Cable",502,"Active",1],["1020800000102","GP-2025-756","NIBP HOSE ADULT 3M",502,"Active",1],["1020209070101","","Chlorine Disinfectant Tablets",105,"Active",1],["1020209070102","","Instrument Disinfectant Concentrate 5L",105,"None",1],["1020209020101","","CIRCUMCISION CLAMP SET 1.3CM",1048,"Active",1],["1020209020102","","Circumcision Kit Disposable",1048,"Active",1],["1020209080101","","Anti-Embolism Stocking Knee Medium",1049,"Active",1],["1020209080102","","CALF COMPRESSION SLEEVE MEDIUM",1049,"Active",1],["1020209030101","","Ostomy Pouch Drainable 57mm",1050,"Active",1],["1020209030102","","Stoma Base Plate 57mm",1050,"Active",1],["1020209010101","GP-2025-819","BEDPAN DISPOSABLE PULP",1051,"Active",1],["1020209010102","","Urinal Bottle Male 1L",1051,"Active",1],["1020209310101","","Delivery Kit Sterile",1052,"Active",1],["1020209310102","","AMNIOTOMY HOOK",1052,"Active",1],["1020209150101","","Patient ID Band Adult",1053,"None",1],["1020209150102","","Allergy Alert Wristband Red",1053,"Active",1],["1020209090101","","ECG ELECTRODE FOAM 50MM",501,"Active",1],["1020209090102","","ECG Chart Paper 210mm Z-Fold",501,"Active",1],["1020209110101","","Ear Speculum Disposable 4mm",1054,"Active",1],["1020209110102","GP-2025-882","NASAL PACKING SPONGE 8CM",1054,"Active",1],["1020209250101","","Urine Meter with Bag 2L",1055,"Active",1],["1020209250102","","Intermittent Catheter Male 12Fr",1055,"Active",1],["1020209120101","","EXAMINATION GLOVE NITRILE SMALL",1056,"Active",1],["1020209120102","","Examination Glove Nitrile Medium",1056,"Active",1],["1020209290101","","Angiography Guidewire 0.035in",1057,"Active",1],["1020209290102","","BILIARY DRAINAGE CATHETER 8.5FR",1057,"None",1],["1020209300101","","Haemodialysis Bloodline Set",1058,"Active",1],["1020209300102","","AV Fistula Needle 16G",1058,"Active",1],["1020209100101","GP-2025-045","DIATHERMY PENCIL WITH HOLSTER",1059,"Active",1],["1020209100102","","Patient Return Electrode Adult",1059,"Active",1],["1020209180101","","Ophthalmic Knife 2.8mm",1060,"Active",1],["1020209180102","","EYE SHIELD PLASTIC",1060,"Active",1],["1020209230101","","Surgical Glove Latex Sterile 7.0",102,"Active",1],["1020209230102","","Surgical Glove Synthetic Sterile 7.5",102,"Active",1],["1020209280101","","KINESIOLOGY TAPE 5CM",1061,"Active",1],["1020209280102","","Exercise Resistance Band Medium",1061,"Active",1],["1020209220101","","Surgical Blade No. 10 Stainless",101,"None",1],["1020209220102","GP-2025-108","SAFETY SCALPEL NO. 22",101,"Active",1],["1020104000101","","Blood Culture Bottle Aerobic",1062,"Active",1],["1020104000102","","Blood Culture Bottle Paediatric",1062,"Active",1],["1020105000101","","VACUUM TUBE EDTA 3ML",1063,"Active",1],["1020105000102","","Vacuum Tube Serum Gel 5ml",1063,"Active",1],["1020110000101","","Microscope Slide Frosted",402,"Active",1],["1020110000102","","COVER GLASS 22X22MM",402,"Active",1],["1020106000101","","Transport Swab with Amies Medium",1064,"Active",1],["1020106000102","","Nasopharyngeal Swab Flocked",1064,"Active",1],["1020109000101","GP-2025-171","BLOOD AGAR PLATE",1065,"Active",1],["1020109000102","","MacConkey Agar Plate",1065,"None",1],["1020101000101","","Haematology Reagent Diluent 20L",401,"Active",1],["1020101000102","","CHEMISTRY CALIBRATOR SET",401,"Active",1],["1020107000101","","Pipette Tips 200ul (1000)",1066,"Active",1],["1020107000102","","Specimen Bag Biohazard",1066,"Active",1],["1020108000101","","SHARPS CONTAINER 5L",1067,"Active",1],["1020108000102","","Urine Container 60ml Sterile",1067,"Active",1],["1010303000101","","USB Keyboard Standard",1068,"Active",1],["1010303000102","GP-2025-234","OPTICAL MOUSE USB",1068,"Active",1],["1010201090101","","Purchase Requisition Form Pad",1069,"Active",1],["1010201090102","","Delivery Note Book",1069,"Active",1],["1010304000101","","LASER TONER CARTRIDGE BLACK",1070,"None",1],["1010304000102","","Imaging Drum Unit",1070,"Active",1],["1010201040101","","Battery AA Alkaline (4)",1071,"Active",1],["1010201040102","","BATTERY 9V ALKALINE",1071,"Active",1],["1010201050101","","Hospital Letterhead A4",1072,"Active",1],["1010201050102","","Envelope A4 White",1072,"Active",1],["1010201010101","GP-2025-297","PATIENT ADMISSION FORM PAD",1073,"Active",1],["1010201010102","","Medication Chart Pad",1073,"Active",1],["1010201100101","","Ballpoint Pen Blue (50)",1074,"Active",1],["1010201100102","","A4 COPY PAPER 80GSM",1074,"Active",1],["1010201020101","","Specimen Label Roll",1075,"Active",1],["1010201020102","","Barcode Label 50x25mm",1075,"None",1],["1020303000101","","BED SHEET COTTON WHITE",1076,"Active",1],["1020303000102","","Pillow Cover Standard",1076,"Active",1],["1020304000101","","Scrub Suit Top Medium",1077,"Active",1],["1020304000102","GP-2025-360","SCRUB SUIT TROUSER MEDIUM",1077,"Active",1]];
 
 </script>
@@ -13924,13 +13929,22 @@ function ExcelImportModal({
   const [validRows, setValidRows] = useState([]);
   const [result, setResult] = useState(null);
   const fileInputRef = useRef(null);
+  const [uploadErr, setUploadErr] = useState(null);
+  // Choosing a file imports it straight away: valid rows go in, rejected rows are listed on the result screen.
   const handleFile = async e => {
     const file = e.target.files[0];
+    if (e.target && "value" in e.target) e.target.value = "";
     if (!file) return;
+    setUploadErr(null);
+    setErrors([]);
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      setUploadErr(`"${file.name}" is not an Excel file. Upload the ${title} template (.xlsx).`);
+      return;
+    }
     try {
       const rows = await parseExcelFile(file);
       if (!rows || rows.length === 0) {
-        alert("File appears empty");
+        setUploadErr(`"${file.name}" has no data rows. Fill in the template and choose the file again.`);
         return;
       }
       // Validate all rows
@@ -13946,22 +13960,24 @@ function ExcelImportModal({
       });
       setErrors(errs);
       setValidRows(valid);
-      setStage("preview");
+      if (valid.length === 0) {
+        setUploadErr(`No rows were imported from "${file.name}" \u2014 every row has errors. Fix them and choose the file again.`);
+        return;
+      }
+      onImport(valid);
+      setResult({
+        success: valid.length,
+        skipped: errs.length,
+        fileName: file.name
+      });
+      setStage("result");
     } catch (err) {
-      alert("Failed to parse file: " + err);
+      setUploadErr(`"${file.name}" could not be read. Check that it is the ${title} template.`);
     }
   };
   const downloadTemplate = () => {
     const sample = [Object.fromEntries(templateColumns.map(c => [c.l, c.sample || ""]))];
     exportToExcel(sample, `${title.replace(/\s+/g, "_")}_Template`, "Template");
-  };
-  const confirmImport = () => {
-    onImport(validRows);
-    setResult({
-      success: validRows.length,
-      skipped: errors.length
-    });
-    setStage("result");
   };
   return /*#__PURE__*/React.createElement("div", {
     style: {
@@ -14008,7 +14024,7 @@ function ExcelImportModal({
       color: T.textMut,
       marginTop: 2
     }
-  }, "Step ", stage === "upload" ? 1 : stage === "preview" ? 2 : 3, " of 3 \u2014 ", stage === "upload" ? "Upload Excel file" : stage === "preview" ? "Preview & Validate" : "Import Result")), /*#__PURE__*/React.createElement("span", {
+  }, "Step ", stage === "upload" ? 1 : 2, " of 2 \u2014 ", stage === "upload" ? "Choose an Excel file \u2014 it imports as soon as you pick it" : "Import Result")), /*#__PURE__*/React.createElement("span", {
     onClick: onClose,
     style: {
       cursor: "pointer",
@@ -14029,7 +14045,49 @@ function ExcelImportModal({
       fontSize: 11,
       color: T.text
     }
-  }, /*#__PURE__*/React.createElement("strong", null, "\uD83D\uDCCB Required columns:"), " ", templateColumns.map(c => c.l).join(", ")), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("strong", null, "\uD83D\uDCCB Required columns:"), " ", templateColumns.map(c => c.l).join(", ")), uploadErr && /*#__PURE__*/React.createElement("div", {
+    role: "alert",
+    style: {
+      padding: "10px 14px",
+      marginBottom: 14,
+      borderRadius: 6,
+      background: T.err + "12",
+      border: `1px solid ${T.err}55`,
+      fontSize: 12,
+      color: T.err
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 600
+    }
+  }, "\u2715 ", uploadErr), errors.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8,
+      maxHeight: 140,
+      overflow: "auto",
+      color: T.text,
+      fontSize: 11
+    }
+  }, errors.slice(0, 15).map((er, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      padding: "3px 0"
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, "Row ", er.row, ":"), " ", er.errors.join("; "))), errors.length > 15 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: T.textMut
+    }
+  }, "...and ", errors.length - 15, " more"))), /*#__PURE__*/React.createElement("div", {
+    onDragOver: e => e.preventDefault(),
+    onDrop: e => {
+      e.preventDefault();
+      const f = e.dataTransfer.files[0];
+      if (f) handleFile({
+        target: {
+          files: [f]
+        }
+      });
+    },
     style: {
       textAlign: "center",
       padding: 30,
@@ -14090,133 +14148,7 @@ function ExcelImportModal({
       fontSize: 11,
       cursor: "pointer"
     }
-  }, "\uD83D\uDCE5 Download Template"))), stage === "preview" && /*#__PURE__*/React.createElement("div", {
-    style: {
-      padding: 20
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "repeat(2,minmax(0,1fr))",
-      gap: 12,
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      padding: 12,
-      borderRadius: 6,
-      background: T.ok + "15",
-      border: `1px solid ${T.ok}40`
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 22,
-      fontWeight: 700,
-      color: T.ok
-    }
-  }, validRows.length), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: T.textSec
-    }
-  }, "Valid rows ready to import")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      padding: 12,
-      borderRadius: 6,
-      background: errors.length > 0 ? T.err + "15" : "#f3f4f6",
-      border: `1px solid ${errors.length > 0 ? T.err : T.border}40`
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 22,
-      fontWeight: 700,
-      color: errors.length > 0 ? T.err : T.textMut
-    }
-  }, errors.length), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: T.textSec
-    }
-  }, "Rows with errors (will be skipped)"))), errors.length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: T.err,
-      marginBottom: 8
-    }
-  }, "\u26A0\uFE0F Validation Errors:"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      maxHeight: 160,
-      overflow: "auto",
-      border: `1px solid ${T.border}`,
-      borderRadius: 6,
-      padding: 10,
-      background: "#fff"
-    }
-  }, errors.slice(0, 15).map((e, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    style: {
-      fontSize: 11,
-      padding: "4px 0",
-      borderBottom: i < errors.length - 1 ? `1px solid ${T.borderLight}` : "none"
-    }
-  }, /*#__PURE__*/React.createElement("strong", null, "Row ", e.row, ":"), " ", e.errors.join("; "))), errors.length > 15 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: T.textMut,
-      marginTop: 6
-    }
-  }, "...and ", errors.length - 15, " more errors"))), validRows.length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: T.ok,
-      marginBottom: 8
-    }
-  }, "\u2705 Preview of valid rows (first 5):"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      maxHeight: 160,
-      overflow: "auto",
-      border: `1px solid ${T.border}`,
-      borderRadius: 6,
-      fontSize: 11
-    }
-  }, /*#__PURE__*/React.createElement("table", {
-    style: {
-      width: "100%",
-      borderCollapse: "collapse"
-    }
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
-    style: {
-      background: T.primaryLight
-    }
-  }, Object.keys(validRows[0]).slice(0, 5).map(k => /*#__PURE__*/React.createElement("th", {
-    key: k,
-    style: {
-      padding: "6px 8px",
-      fontSize: 10,
-      fontWeight: 600,
-      textAlign: "left"
-    }
-  }, k)))), /*#__PURE__*/React.createElement("tbody", null, validRows.slice(0, 5).map((r, i) => /*#__PURE__*/React.createElement("tr", {
-    key: i,
-    style: {
-      borderBottom: `1px solid ${T.borderLight}`
-    }
-  }, Object.keys(validRows[0]).slice(0, 5).map(k => /*#__PURE__*/React.createElement("td", {
-    key: k,
-    style: {
-      padding: "6px 8px"
-    }
-  }, String(r[k] || "")))))))))), stage === "result" && /*#__PURE__*/React.createElement("div", {
+  }, "\uD83D\uDCE5 Download Template"))), stage === "result" && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: 30,
       textAlign: "center"
@@ -14243,12 +14175,36 @@ function ExcelImportModal({
     style: {
       color: T.ok
     }
-  }, result.success), " rows."), result.skipped > 0 && /*#__PURE__*/React.createElement("div", {
+  }, result.success), " row", result.success === 1 ? "" : "s", result.fileName ? ` from "${result.fileName}"` : "", "."), result.skipped > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.warn
     }
-  }, result.skipped, " rows skipped due to errors.")), /*#__PURE__*/React.createElement("div", {
+  }, result.skipped, " row", result.skipped === 1 ? "" : "s", " rejected \u2014 not imported:"), result.skipped > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8,
+      maxHeight: 160,
+      overflow: "auto",
+      border: `1px solid ${T.border}`,
+      borderRadius: 6,
+      padding: 10,
+      background: "#fff",
+      textAlign: "left"
+    }
+  }, errors.slice(0, 15).map((er, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      fontSize: 11,
+      padding: "4px 0",
+      borderBottom: i < Math.min(errors.length, 15) - 1 ? `1px solid ${T.borderLight}` : "none"
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, "Row ", er.row, ":"), " ", er.errors.join("; "))), errors.length > 15 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.textMut,
+      marginTop: 6
+    }
+  }, "...and ", errors.length - 15, " more"))), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "12px 20px",
       borderTop: `1px solid ${T.border}`,
@@ -14266,30 +14222,7 @@ function ExcelImportModal({
       fontSize: 12,
       cursor: "pointer"
     }
-  }, "Cancel"), stage === "preview" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setStage("upload"),
-    style: {
-      padding: "8px 16px",
-      borderRadius: 6,
-      border: `1px solid ${T.border}`,
-      background: "#fff",
-      fontSize: 12,
-      cursor: "pointer"
-    }
-  }, "\u2190 Back"), /*#__PURE__*/React.createElement("button", {
-    onClick: confirmImport,
-    disabled: validRows.length === 0,
-    style: {
-      padding: "8px 16px",
-      borderRadius: 6,
-      border: "none",
-      background: validRows.length > 0 ? T.primary : "#9ca3af",
-      color: "#fff",
-      fontSize: 12,
-      fontWeight: 600,
-      cursor: validRows.length > 0 ? "pointer" : "not-allowed"
-    }
-  }, "Import ", validRows.length, " Valid Rows")), stage === "result" && /*#__PURE__*/React.createElement("button", {
+  }, "Cancel"), stage === "result" && /*#__PURE__*/React.createElement("button", {
     onClick: onClose,
     style: {
       padding: "8px 16px",
@@ -15260,9 +15193,9 @@ function SetupHome({
   }), /*#__PURE__*/React.createElement(SCard, {
     k: "items",
     icon: "\uD83D\uDCCB",
-    title: "Items (SIC)",
+    title: "Items",
     extra: tag("FUTURE: Innomick HIS SYNC", "#2563eb", "#eff6ff"),
-    l1: "Item master (SIC)",
+    l1: "Item master data",
     l2: "Will sync from Innomick HIS ERP later"
   })), /*#__PURE__*/React.createElement("div", {
     style: groupHdr
@@ -16850,7 +16783,7 @@ function SetupItems({
       color: T.text,
       margin: 0
     }
-  }, "\uD83D\uDCCB Items Master (SIC)"), /*#__PURE__*/React.createElement("p", {
+  }, "\uD83D\uDCCB Items Master"), /*#__PURE__*/React.createElement("p", {
     style: {
       fontSize: 12,
       color: T.textSec,
@@ -18876,6 +18809,7 @@ function InnomickItemEvaluation() {
     onClose: () => setActiveTour(null)
   }), /*#__PURE__*/React.createElement("button", {
     onClick: () => setShowGuide(true),
+    className: "is-guide-btn",
     "aria-label": "Open guide for this screen",
     style: {
       position: "fixed",
@@ -21668,7 +21602,7 @@ function NewEvalForm({
       color: T.err,
       marginTop: 3
     }
-  }, "Required")))), iType && (iType === "new" || routingChoice === "new_brand") && /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement(ST, null, "Supporting document ( MSDS / Regulatory / IPC / IFU / Catalog )"), (fd.files || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "Required")))), iType && (iType === "new" || routingChoice === "new_brand") && /*#__PURE__*/React.createElement(Card, null, /*#__PURE__*/React.createElement(ST, null, "Supporting document"), (fd.files || []).length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 12
     }
@@ -27880,7 +27814,7 @@ function EvalDetail({ onPatch, ev: rawEv,role,
       color: T.textMut,
       marginTop: 4
     }
-  }, "CSCM Review scoring will be available once end-user scores are submitted"))), tab === "files" && /*#__PURE__*/React.createElement(Card, { style: { padding: "20px 22px" } }, /*#__PURE__*/React.createElement(ST, { style: { fontSize: 16, margin: "0 0 16px" } }, "Supporting document ( MSDS / Regulatory / IPC / IFU / Catalog )"), ev.files.length > 0 ? /*#__PURE__*/React.createElement("table", {
+  }, "CSCM Review scoring will be available once end-user scores are submitted"))), tab === "files" && /*#__PURE__*/React.createElement(Card, { style: { padding: "20px 22px" } }, /*#__PURE__*/React.createElement(ST, { style: { fontSize: 16, margin: "0 0 16px" } }, "Supporting document"), ev.files.length > 0 ? /*#__PURE__*/React.createElement("table", {
     style: { width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 16 } }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
     style: {
       background: T.primaryLight

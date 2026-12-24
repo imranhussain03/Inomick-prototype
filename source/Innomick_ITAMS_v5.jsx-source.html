@@ -249,8 +249,26 @@ const DK1=A(4,"Dell WD19S Dock","CN-0F6R7J-23011","RFID-IN-24110"),DK2=A(4,"Dell
 const HS1=A(6,"Jabra Evolve2 65","T4X02993412","RFID-IN-24130"),HS2=A(6,"Jabra Evolve2 65","T4X02993587","RFID-IN-24131");
 const PR1=A(7,"HP LaserJet Pro M404dn","PHBRC12457","RFID-IN-24140"),SC1=A(8,"Fujitsu fi-8170","A23GD11054","RFID-IN-24150");
 const blank=t=>({equipmentTypeId:t});
+// Additional demo assets (generic models) for the extended request history
+const GL1=A(1,"Business Laptop 14\" (Core i7 / 16 GB)","BL14-260117","RFID-IN-24160"),GL2=A(1,"Business Laptop 14\" (Core i7 / 16 GB)","BL14-260142","RFID-IN-24161"),GL3=A(1,"Business Laptop 15\" (Core i5 / 16 GB)","BL15-260208","RFID-IN-24162"),GL4=A(1,"Business Laptop 14\" (Core i7 / 32 GB)","BL14-260233","RFID-IN-24163"),GL5=A(1,"Business Laptop 15\" (Core i5 / 16 GB)","BL15-260251","RFID-IN-24164"),GL6=A(1,"Business Laptop 14\" (Core i7 / 16 GB)","BL14-260277","RFID-IN-24165"),GL7=A(1,"Business Laptop 14\" (Core i7 / 32 GB)","BL14-260290","RFID-IN-24166");
+const GD1=A(2,"Compact Desktop SFF (Core i5 / 16 GB)","CD-SFF-71204","RFID-IN-24170"),GD2=A(2,"Compact Desktop SFF (Core i7 / 32 GB)","CD-SFF-71233","RFID-IN-24171");
+const GM1=A(3,"24\" FHD Office Monitor","MON24-55120","RFID-IN-24180"),GM2=A(3,"27\" QHD Office Monitor","MON27-55161","RFID-IN-24181"),GM3=A(3,"24\" FHD Office Monitor","MON24-55187","RFID-IN-24182"),GM4=A(3,"27\" QHD Office Monitor","MON27-55204","RFID-IN-24183");
+const GK1=A(4,"USB-C Docking Station","DOCK-C-30411","RFID-IN-24190"),GK2=A(4,"USB-C Docking Station","DOCK-C-30458","RFID-IN-24191");
+const GP1=A(5,"IP Desk Phone (dual line)","IPP-88213","RFID-IN-24200"),GH1=A(6,"Wireless Office Headset","WHS-40917","RFID-IN-24210"),GH2=A(6,"Wireless Office Headset","WHS-40952","RFID-IN-24211"),GH3=A(6,"Wireless Office Headset","WHS-40988","RFID-IN-24212");
+const GR1=A(7,"Mono Laser Printer A4 (duplex)","MLP-62017","RFID-IN-24220"),GS1=A(8,"Document Scanner A4 (duplex feeder)","DSC-19044","RFID-IN-24230");
+const GO1={...A(99,"Visualiser 8MP (USB)","VIS-8M-00731","RFID-IN-24240"),equipmentOther:"Document Camera"};
+const OK="Receipt confirmed from email";
 
 const SEED=[
+  // ── Recent activity (this week) ──
+  R(158,"SDP-10498-26","new","INHQ","u6",106,"pending_manager",2,"10:20","Second laptop for the release engineer on the on-call rota.",[blank(1)],[ev("manager_reject",PS,at(1,"16:10"),"Please add the business justification and the on-call roster reference."),ev("resubmit",FS,at(0,"09:35"),"Justification and roster reference added.")]),
+  R(157,"SDP-10494-26","new","INTP","u2",113,"pending_confirmation",2,"11:40","IP phone for the facilities front desk.",[GP1],[ev("manager_approve",SK,at(2,"15:05"),"Approved — ready for delivery"),ev("mark_delivered",SD,at(0,"10:15"))],{deliveredAt:at(0,"10:15")}),
+  R(156,"SDP-10491-26","replace","INTP","u2",112,"pending_delivery",3,"09:25","Analyst headset with a broken headband — exchange.",[GH3],[ev("manager_approve",SK,at(1,"12:40"),"Approved — ready for delivery")]),
+  R(155,"SDP-10489-26","replace","INHQ","u1",103,"pending_delivery",3,"14:05","HR recruiter laptop hinge cracked — exchange from IT store stock.",[GL6],[ev("supervisor_approve",VR,at(1,"10:50"),"Spare unit available in store")]),
+  R(154,"SDP-10486-26","new","INHQ","u6",105,"pending_details",2,"10:00","Test lab desktop and monitor for the new QA automation engineer.",[blank(2),blank(3)],[ev("manager_approve",PS,at(1,"11:30"),"Approved — please capture asset details")]),
+  R(153,"SDP-10482-26","new","INTP","u1",111,"pending_manager",1,"15:30","Headset for a new customer support agent starting next week.",[GH1],[]),
+  R(152,"SDP-10479-26","replace","INHQ","u6",102,"pending_supervisor",1,"09:45","Finance analyst monitor flickering — replace with store unit.",[GM3],[]),
+  R(151,"SDP-10476-26","new","INHQ","u6",101,"pending_supervisor",4,"11:15","USB-C dock and monitor for the new platform engineering hot-desk.",[GK2,GM4],[ev("manager_approve",PS,at(3,"14:20"),""),ev("submit_details",FS,at(2,"10:05"),sum([GK2,GM4])),ev("submitted_supervisor_approval",FS,at(2,"10:05"))],{assignmentDate:at(2,"10:05")}),
   // ── Innomick HQ (INHQ) — full path: Manager → Technician details → Supervisor → Delivery → Requestor ──
   R(150,"SDP-10452-26","new","INHQ","u1",101,"pending_manager",0,"09:40","Onboarding kit for a new senior backend engineer joining on Monday.",[blank(1),blank(4)],[]),
   R(149,"SDP-10418-26","new","INHQ","u6",102,"pending_manager",4,"10:15","Additional workstation for the month-end close team.",[blank(2)],[]),
@@ -274,6 +292,22 @@ const SEED=[
   R(132,"SDP-10275-26","replace","INTP","u2",113,"rejected",3,"14:00","Facilities printer paper-jam fault — exchange.",[PR1],[ev("manager_reject",SK,at(2,"10:05"),"Vendor AMC covers this — raise a service call instead of exchange.")]),
   R(131,"SDP-10201-26","new","INTP","u2",114,"completed",10,"10:30","Laptop for new software engineer.",[L5],[ev("manager_approve",SK,at(10,"14:00"),"Approved — ready for delivery"),ev("mark_delivered",SD,at(9,"09:15")),ev("requestor_confirm",{name:"Simran Gill"},at(9,"11:40"),"Receipt confirmed from email")],{deliveredAt:at(9,"09:15"),confirmedAt:at(9,"11:40")}),
   R(130,"SDP-10155-26","replace","INTP","u2",110,"completed",15,"09:00","Scanner roller worn out — exchanged.",[SC1],[ev("manager_approve",SK,at(15,"12:00"),"Approved — ready for delivery"),ev("mark_delivered",SD,at(14,"10:00")),ev("requestor_confirm",{name:"Lakshmi Narayan"},at(14,"16:30"),"Receipt confirmed from email")],{deliveredAt:at(14,"10:00"),confirmedAt:at(14,"16:30")}),
+  // ── Earlier history (Oct – Dec) ──
+  R(129,"SDP-10131-26","new","INHQ","u1",108,"rejected",18,"10:10","Mono laser printer for the administration office.",[GR1],[ev("manager_approve",PS,at(18,"15:00"),""),ev("submit_details",RH,at(17,"11:20"),sum([GR1])),ev("submitted_supervisor_approval",RH,at(17,"11:20")),ev("supervisor_reject",VR,at(17,"16:45"),"Printer is not on the approved floor-device list — use the shared print room.")],{assignmentDate:at(17,"11:20")}),
+  R(128,"SDP-10118-26","new","INTP","u2",110,"completed",22,"09:30","Laptop for the new cloud operations engineer.",[GL5],[ev("manager_approve",SK,at(22,"13:15"),"Approved — ready for delivery"),ev("mark_delivered",SD,at(21,"10:40")),ev("requestor_confirm",{name:"Lakshmi Narayan"},at(21,"14:05"),OK)],{deliveredAt:at(21,"10:40"),confirmedAt:at(21,"14:05")}),
+  R(127,"SDP-10102-26","new","INHQ","u6",107,"completed",27,"11:00","Laptop and 27\" monitor for the new product owner.",[GL4,GM2],[ev("manager_approve",PS,at(27,"15:30"),""),ev("submit_details",FS,at(26,"10:15"),sum([GL4,GM2])),ev("submitted_supervisor_approval",FS,at(26,"10:15")),ev("supervisor_approve",VR,at(26,"14:00"),""),ev("mark_delivered",SD,at(25,"11:10")),ev("requestor_confirm",{name:"Sarah Collins"},at(25,"16:20"),OK)],{assignmentDate:at(26,"10:15"),deliveredAt:at(25,"11:10"),confirmedAt:at(25,"16:20")}),
+  R(126,"SDP-10087-26","replace","INHQ","u6",103,"cancelled",32,"14:30","HR desk phone with no dial tone — exchange.",[A(5,"IP Desk Phone (dual line)","IPP-88190","RFID-IN-24201")],[ev("cancel",FS,at(31,"10:00"),"Fault traced to the wall port — fixed by the network team, no exchange needed.")]),
+  R(125,"SDP-10069-26","new","INTP","u2",114,"rejected",37,"10:45","Additional 27\" monitor for a software engineer.",[A(3,"27\" QHD Office Monitor","MON27-55139","RFID-IN-24184")],[ev("manager_reject",SK,at(36,"12:30"),"Standard seat already includes two monitors — a third is not covered by the policy.")]),
+  R(124,"SDP-10051-26","new","INHQ","u1",106,"completed",42,"09:20","Document camera for engineering design reviews.",[GO1],[ev("manager_approve",PS,at(42,"14:10"),""),ev("submit_details",RH,at(41,"10:30"),sum([GO1])),ev("submitted_supervisor_approval",RH,at(41,"10:30")),ev("supervisor_approve",VR,at(41,"15:15"),""),ev("mark_delivered",SD,at(40,"11:00")),ev("requestor_confirm",{name:"Aditya Menon"},at(40,"13:25"),OK)],{assignmentDate:at(41,"10:30"),deliveredAt:at(40,"11:00"),confirmedAt:at(40,"13:25")}),
+  R(123,"SDP-10036-26","replace","INTP","u1",113,"rejected",47,"15:10","Facilities scanner feeder jamming — exchange.",[GS1],[ev("manager_reject",SK,at(46,"11:00"),"Unit is still under warranty — log a repair call with the service partner.")]),
+  R(122,"SDP-10022-26","replace","INHQ","u6",105,"completed",52,"10:05","QA desktop not booting after power surge — exchanged.",[GD1],[ev("supervisor_approve",VR,at(52,"14:40"),""),ev("mark_delivered",SD,at(51,"10:30")),ev("requestor_confirm",{name:"Sneha Reddy"},at(51,"15:00"),OK)],{deliveredAt:at(51,"10:30"),confirmedAt:at(51,"15:00")}),
+  R(121,"SDP-10008-26","new","INTP","u2",109,"cancelled",56,"11:30","Laptop for an incoming developer intern.",[GL3],[ev("cancel",AN,at(55,"09:45"),"Internship start moved to next quarter — request withdrawn.")]),
+  R(120,"SDP-09987-26","new","INHQ","u6",104,"rejected",60,"09:50","Tablet-style laptop for trade-show demos.",[blank(1)],[ev("manager_reject",PS,at(59,"16:15"),"Use the shared demo laptops from the marketing pool.")]),
+  R(119,"SDP-09962-26","new","INTP","u1",112,"completed",64,"10:40","Analytics desktop with 32 GB memory for data modelling.",[GD2,GM1],[ev("manager_approve",SK,at(64,"15:20"),"Approved — ready for delivery"),ev("mark_delivered",SD,at(63,"11:05")),ev("requestor_confirm",{name:"Mei Chen"},at(63,"14:50"),OK)],{deliveredAt:at(63,"11:05"),confirmedAt:at(63,"14:50")}),
+  R(118,"SDP-09944-26","new","INHQ","u1",102,"cancelled",68,"14:00","Docking station for the finance controller.",[blank(4)],[ev("manager_approve",PS,at(67,"10:30"),""),ev("cancel",RH,at(66,"12:15"),"Existing dock reassigned from a leaver — new unit no longer needed.")]),
+  R(117,"SDP-09921-26","replace","INHQ","u1",101,"completed",72,"09:15","Engineer laptop with failing keyboard — exchanged.",[GL2],[ev("supervisor_approve",VR,at(72,"13:30"),""),ev("mark_delivered",SD,at(71,"10:10")),ev("requestor_confirm",{name:"Ananya Iyer"},at(71,"12:40"),OK)],{deliveredAt:at(71,"10:10"),confirmedAt:at(71,"12:40")}),
+  R(116,"SDP-09903-26","replace","INTP","u2",111,"completed",76,"11:20","Support agent headset with crackling audio — exchanged.",[A(6,"Wireless Office Headset","WHS-40876","RFID-IN-24213")],[ev("manager_approve",SK,at(76,"14:45"),"Approved — ready for delivery"),ev("mark_delivered",SD,at(75,"09:40")),ev("requestor_confirm",{name:"Imtiaz Khan"},at(75,"11:15"),OK)],{deliveredAt:at(75,"09:40"),confirmedAt:at(75,"11:15")}),
+  R(115,"SDP-09880-26","new","INHQ","u6",108,"completed",80,"10:00","Laptop and USB-C dock for the new office administrator.",[GL1,GK1],[ev("manager_approve",PS,at(80,"13:20"),""),ev("submit_details",FS,at(79,"10:45"),sum([GL1,GK1])),ev("submitted_supervisor_approval",FS,at(79,"10:45")),ev("supervisor_approve",VR,at(79,"15:30"),""),ev("mark_delivered",SD,at(78,"11:15")),ev("requestor_confirm",{name:"Yusuf Ansari"},at(78,"16:00"),OK)],{assignmentDate:at(79,"10:45"),deliveredAt:at(78,"11:15"),confirmedAt:at(78,"16:00")}),
 ];
 
 // ─────────────────────────── ICONS ───────────────────────────
@@ -968,7 +1002,7 @@ function App(){
   const [toast,setToast]=useState();
   const [picker,setPicker]=useState(false);const pickRef=useRef(null);
   const mobile=useIsMobile();const [navOpen,setNavOpen]=useState(false);
-  const seq=useRef(151);
+  const seq=useRef(159);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(undefined),3500);return()=>clearTimeout(t);},[toast]);
   useEffect(()=>{const h=e=>{if(pickRef.current&&!pickRef.current.contains(e.target))setPicker(false);};document.addEventListener("mousedown",h);return()=>document.removeEventListener("mousedown",h);},[]);
   const showToast=(message,kind="success")=>setToast({message,kind});
