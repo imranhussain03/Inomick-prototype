@@ -2,6 +2,234 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <!-- demo-upload:start --><script>/* Demo upload: every "choose file" opens no device picker; a dummy file that fits the field is attached instead.
+   Per-app override: window.__demoUploadHook = (input, info) => spec | spec[] | File | File[] | Promise | null
+   spec = { kind:'excel'|'csv'|'word'|'pdf'|'image'|'text'|'html', name:'X.xlsx', rows:[[...]], sheets:{Name:[[...]]}, text:'...' } */
+(function () {
+  if (window.__demoUpload) return;
+  var enc = new TextEncoder();
+  var CRC = (function () { var t = [], c, n, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u) { var c = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) { // files: [[path, string]] -> Uint8Array (stored, no compression)
+    var parts = [], central = [], off = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f[0]), data = typeof f[1] === 'string' ? enc.encode(f[1]) : f[1], crc = crc32(data);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    var csize = central.reduce(function (s, a) { return s + a.length; }, 0);
+    var e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    var all = parts.concat(central, [new Uint8Array(e.buffer)]), len = all.reduce(function (s, a) { return s + a.length; }, 0), out = new Uint8Array(len), p = 0;
+    all.forEach(function (a) { out.set(a, p); p += a.length; });
+    return out;
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function colName(i) { var s = ''; i++; while (i) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function xlsx(sheets) {
+    if (window.XLSX && window.XLSX.utils && window.XLSX.write) {
+      var wb = XLSX.utils.book_new();
+      Object.keys(sheets).forEach(function (n) { XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheets[n]), n.slice(0, 31)); });
+      return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }));
+    }
+    var names = Object.keys(sheets), files = [];
+    files.push(['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>']);
+    files.push(['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>']);
+    files.push(['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map(function (n, i) { return '<sheet name="' + esc(n.slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>']);
+    files.push(['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '</Relationships>']);
+    names.forEach(function (n, i) {
+      var rows = sheets[n].map(function (r, ri) { return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) { var ref = colName(ci) + (ri + 1); return typeof v === 'number' ? '<c r="' + ref + '"><v>' + v + '</v></c>' : '<c r="' + ref + '" t="inlineStr"><is><t>' + esc(v) + '</t></is></c>'; }).join('') + '</row>'; }).join('');
+      files.push(['xl/worksheets/sheet' + (i + 1) + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rows + '</sheetData></worksheet>']);
+    });
+    return zip(files);
+  }
+  function docx(title, lines) {
+    var body = [title].concat(lines || []).map(function (l, i) { return '<w:p>' + (i === 0 ? '<w:pPr><w:pStyle w:val="Title"/></w:pPr>' : '') + '<w:r>' + (i === 0 ? '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>' : '') + '<w:t xml:space="preserve">' + esc(l) + '</w:t></w:r></w:p>'; }).join('');
+    return zip([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr/></w:body></w:document>']
+    ]);
+  }
+  function pdf(title, lines) {
+    var txt = [title].concat(lines || []), y = 780, stream = 'BT /F1 18 Tf 60 ' + y + ' Td (' + pdfEsc(txt[0]) + ') Tj ET';
+    txt.slice(1).forEach(function (l, i) { stream += ' BT /F1 11 Tf 60 ' + (y - 34 - i * 18) + ' Td (' + pdfEsc(l) + ') Tj ET'; });
+    var objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    var out = '%PDF-1.4\n', offs = [];
+    objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var x = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF';
+    return enc.encode(out);
+  }
+  function pdfEsc(s) { return String(s).replace(/[^\x20-\x7E]/g, '-').replace(/([()\\])/g, '\\$1'); }
+  var PNG = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAAEV0lEQVR42u3df0yUdRzA8c/z3MGFwLHCyU8h+XWUw+uAxBFoqLQ1hpksWUxd9mMuK9kyt6LmlqRZral/2MYyWzm3zFg0WBMUxIWmDsjVFE5+iJgJ8jODWB3PXX8c3tgdnMzmhvB+/XXs+d73+929eZ5nsPGgdN0aFMxcKh8BgUFgEBgEBoFBYIynn+yA6YPtfDr3Eet7OziDuURj9lyi73juYzq4452UM5hLNAgMAoPAIDAIDAITGAQGgUFgEBgEBoEJDAKDwCAwCAwCg8AgMIFBYBAYBAaBQWAQmMAgMGQG/QH4/3Gx68anNVU2za5X1V25q8OMQSJy9JeG949V1G7ZOtc/QEQW7d6RFW/al5fvfMtbZd9VNV/69e3tImLeXbwoIkJEGbVrRdlPJ4VHpH6yq35b0fglbo8REVmekLgxLd352jXSy/yemznSWH/0QoNeVQMNDxTnPBNqNHpZgsBSVP59Sf66UKOxsvnSRycq965ZKyI1LdYNjy851dqSZ7aIiK9Of6WvV3PYdYrqEMe1gQFf3diufHS6Q+tfFJHLN7vfKS8rfWmT5xKuMZPxMr/bZk63tx23Nn3zwst6Vff5mZ/erSj7omDDVJaYvZfovuHhf0ZHRWRFgmldapqIjNhsI7Z/n7Ok1LZYXcMWhoX/9sd1EWnq6jKFhHjOkzAv5PfBgbvexmTzu23m4NnThcuW61WdiBSkLjbo9ZrDzj3YmzezVhZ8faCooqyhszM1KlpE6tpbM2PjFwTPvT44YNM057CMmLi6tlbn0YyYOM95fr7S/kho6F1vY7L53TbT0nPTld/f1/DZ2gKdonIP9maN2bLSlHjc2ryz6sfsxEffWJpVbW1q6u6qbLrYPfTX+asdT8TEOgMcrj//+tKssx3tBSmLXW+3adr6QwcdDgk0GHbmrJ5wCeeY299P2ZbI+RMGnnB+t81o9rHz9ctzZ2ouN/cMDR17dcsUl5iNgfv/Hr7a32eJjMozW7LiE3JL9m/OXNbR3/fDK5tFpK6ttbbF6gwc5OenKsqNW3+KSIDBMPX76xTHTDi/5rC7bSb6oWBrd3dSeMTGtPQ8c3LG3o+nvsRsvEQrohSWfuv8WAdHRsKCghqvdSaGjF1pU6Ki69pbXYMzY+P2nDyRviD2Hm3Gc37PzeQnp+47VTNq10TkcP05VVH5McmbB+fMKc5ZVVh6xKD30anKh7nPll5oXPJwjPOon49PsH9AW2+P88sn4017TlaXb3rN+5w2TXv+qwPO18mRUdtWPDX++vlYxPyty7MnfKPn/NXWZrfNLAwLb+vtyS3ZPy/QuCrJrFdVz7uAlyWmJ2Wy/9ngesIWD0KT++FBaDyrUvhVJQgMAoPAIDAIDAKDwAQGgUFgEBgEBoFBYAKDwCAwCAwCg8AgMIFBYBAYBAaBQWAQGAQmMAgMAoPAIDDk3jxlx/WYD3AGg8CQ6fGcLHAGg8AgMAgMAoPABMYM9B/RTb8kh0HpcgAAAABJRU5ErkJggg==';
+  var MIME = { excel: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv', word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pdf: 'application/pdf', image: 'image/png', text: 'text/plain', html: 'text/html' };
+  var EXT = { excel: '.xlsx', csv: '.csv', word: '.docx', pdf: '.pdf', image: '.png', text: '.txt', html: '.html' };
+  var today = new Date().toISOString().slice(0, 10);
+  function build(spec) {
+    var kind = spec.kind || 'pdf', title = spec.title || (spec.name || 'Sample document').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
+    var name = spec.name || (title.replace(/\s+/g, '_') + EXT[kind]);
+    var lines = spec.lines || ['Demo sample file - attached automatically by the prototype.', 'Prepared: ' + today, 'Reference: DEMO-' + Math.floor(1000 + Math.random() * 9000)];
+    var data;
+    if (kind === 'excel') data = xlsx(spec.sheets || { Sheet1: spec.rows || [['Item Code', 'Item Name', 'Quantity', 'Unit Price'], ['ITM-1001', 'Sample Item A', 10, 12.5], ['ITM-1002', 'Sample Item B', 4, 30], ['ITM-1003', 'Sample Item C', 25, 1.75]] });
+    else if (kind === 'csv') data = enc.encode((spec.rows || [['Item Code', 'Item Name', 'Quantity'], ['ITM-1001', 'Sample Item A', 10]]).map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n'));
+    else if (kind === 'word') data = docx(title, lines);
+    else if (kind === 'image') data = Uint8Array.from(atob(PNG), function (c) { return c.charCodeAt(0); });
+    else if (kind === 'text') data = enc.encode(spec.text || [title].concat(lines).join('\n'));
+    else if (kind === 'html') data = enc.encode(spec.text || '<html><body><h1>' + esc(title) + '</h1>' + lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</body></html>');
+    else { kind = 'pdf'; data = pdf(title, lines); }
+    return new File([data], name, { type: MIME[kind], lastModified: Date.now() });
+  }
+  function ctxText(input) {
+    var el = input, t = '';
+    for (var i = 0; i < 4 && el && t.length < 40; i++) { el = el.parentElement; if (el) t = (el.innerText || el.textContent || '').trim(); }
+    return t.slice(0, 400);
+  }
+  function guessKind(input, ctx) {
+    var acc = (input.getAttribute('accept') || '').toLowerCase();
+    if (/image\//.test(acc) || /^(\.(png|jpe?g|gif|bmp|svg|webp),?\s*)+$/.test(acc)) return 'image';
+    if (/xls|csv|spreadsheet/.test(acc)) return /xlsx|xls/.test(acc) ? 'excel' : 'csv';
+    if (/docx?|word/.test(acc)) return 'word';
+    if (/pdf/.test(acc)) return 'pdf';
+    if (/htm|txt/.test(acc)) return 'word';
+    if (/excel|xlsx|spreadsheet|import|bulk|migration|template/i.test(ctx)) return 'excel';
+    if (/word|docx/i.test(ctx)) return 'word';
+    if (/photo|image|logo|picture/i.test(ctx)) return 'image';
+    return 'pdf';
+  }
+  function guessTitle(ctx, kind) {
+    var keys = [['quotation|quote|price offer', 'Quotation'], ['msds|safety data', 'Safety Data Sheet'], ['certificate|iso|ce mark', 'Certificate'], ['invoice', 'Invoice'], ['purchase order|\\bpo\\b', 'Purchase Order'], ['contract', 'Contract Document'], ['specification|spec sheet|datasheet', 'Product Specification'], ['budget', 'Budget Approval'], ['brochure|catalogue|catalog', 'Product Brochure'], ['template', 'Template'], ['policy', 'Policy Document'], ['report', 'Report'], ['supporting', 'Supporting Document'], ['his|extract', 'HIS Extract'], ['import|bulk|migration', 'Import Data']];
+    for (var i = 0; i < keys.length; i++) if (new RegExp(keys[i][0], 'i').test(ctx)) return keys[i][1];
+    return kind === 'excel' ? 'Import Data' : kind === 'image' ? 'Sample Image' : 'Sample Document';
+  }
+  function toFiles(r, input, info) {
+    if (!r) return null;
+    if (!Array.isArray(r)) r = [r];
+    return r.map(function (x) { return x instanceof File ? x : x instanceof Blob ? new File([x], 'sample', { type: x.type }) : build(x); });
+  }
+  function defaults(input, info) {
+    var kind = info.kind, title = guessTitle(info.context, kind), stamp = today.replace(/-/g, '');
+    var first = { kind: kind, title: title, name: title.replace(/\s+/g, '_') + '_' + stamp + EXT[kind] };
+    if (input.multiple && kind === 'pdf') return [first, { kind: 'word', title: 'Product Specification', name: 'Product_Specification_' + stamp + '.docx' }];
+    return [first];
+  }
+  function attach(input) {
+    if (input.disabled) return;
+    var ctx = ctxText(input), info = { kind: input.getAttribute('data-demo-kind') || guessKind(input, ctx), context: ctx, accept: input.getAttribute('accept') || '', multiple: !!input.multiple };
+    Promise.resolve(window.__demoUploadHook ? window.__demoUploadHook(input, info) : null).then(function (r) {
+      var files = toFiles(r, input, info) || toFiles(defaults(input, info), input, info);
+      if (!input.multiple) files = files.slice(0, 1);
+      var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }).catch(function (e) { console.warn('demo upload', e); });
+  }
+  var P = HTMLInputElement.prototype, oClick = P.click, oPick = P.showPicker;
+  P.click = function () { if (this.type === 'file') return attach(this); return oClick.apply(this, arguments); };
+  if (oPick) P.showPicker = function () { if (this.type === 'file') return attach(this); return oPick.apply(this, arguments); };
+  window.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'INPUT' && t.type === 'file') { e.preventDefault(); attach(t); }
+  }, true);
+  window.__demoUpload = { attach: attach, build: build };
+})();</script><!-- demo-upload:end -->
+  <script>/* DMS: pick a realistic document for each "upload from device" click (no OS picker opens). */
+(function () {
+  var Y = new Date().getFullYear();
+  var D = function (name, title, lines) { return { kind: 'word', name: name, title: title, lines: lines }; };
+  var P = function (name, title, lines) { return { kind: 'pdf', name: name, title: title, lines: lines }; };
+  var X = function (name, sheet, rows) { var s = {}; s[sheet] = rows; return { kind: 'excel', name: name, sheets: s }; };
+  var POOL = {
+    inspection: [
+      P('Internal_Audit_Report_Q3-' + Y + '.pdf', 'Internal Audit Report - Q3 ' + Y, ['Scope: Document control and records retention', 'Findings: 2 minor non-conformances, 1 observation', 'Overall rating: Satisfactory', 'Lead auditor: Quality & Compliance Office']),
+      X('Corrective_Action_Register_' + Y + '.xlsx', 'CAPA Register', [['CAPA ID', 'Finding', 'Owner', 'Due Date', 'Status'], ['CA-' + Y + '-014', 'Unsigned approval on SOP revision', 'Quality Lead', Y + '-11-30', 'In Progress'], ['CA-' + Y + '-015', 'Expired training record', 'HR Officer', Y + '-12-15', 'Not Started'], ['CA-' + Y + '-016', 'Backup log not reviewed weekly', 'IT Operations', Y + '-12-05', 'Completed']]),
+      D('Accreditation_Self-Assessment_' + Y + '.docx', 'Accreditation Self-Assessment ' + Y, ['Standard: ISO 9001:2015 clause review', 'Prepared by: Quality & Compliance Office', 'Status: Draft for management review'])
+    ],
+    training: [
+      X('Assessment_Results_Cohort_B.xlsx', 'Results', [['Employee ID', 'Name', 'Module', 'Score', 'Result'], ['EMP-2041', 'Ayesha Malik', 'Information Security Basics', 88, 'Pass'], ['EMP-2057', 'Daniel Okafor', 'Information Security Basics', 74, 'Pass'], ['EMP-2063', 'Priya Nair', 'Information Security Basics', 61, 'Retake']]),
+      P('Certification_Record_ITIL4_Foundation.pdf', 'Certification Record - ITIL 4 Foundation', ['Candidate: Service Desk Team', 'Issued by: Accredited training partner', 'Valid from: ' + Y + '-09-01']),
+      D('Training_Schedule_Q1-' + (Y + 1) + '.docx', 'Training Schedule - Q1 ' + (Y + 1), ['Week 2: Records management refresher', 'Week 5: Data protection awareness', 'Week 9: Workflow approvals in the DMS'])
+    ],
+    facility: [
+      X('Asset_Inventory_Head_Office.xlsx', 'Inventory', [['Asset Tag', 'Description', 'Location', 'Custodian', 'Condition'], ['AST-10432', 'Dell Latitude 7440 laptop', 'Floor 3 - IT', 'Service Desk', 'Good'], ['AST-10433', 'HP LaserJet M428 printer', 'Floor 2 - Finance', 'Finance Admin', 'Fair'], ['AST-10434', 'Cisco Catalyst 9200 switch', 'Server Room', 'Network Team', 'Good']]),
+      P('Maintenance_Request_HVAC_Floor2.pdf', 'Maintenance Request - HVAC Floor 2', ['Request ID: MR-' + Y + '-0381', 'Reported issue: Uneven cooling in open-plan area', 'Priority: Medium']),
+      D('Security_Incident_Summary_Oct-' + Y + '.docx', 'Security Incident Summary - October ' + Y, ['Badge access anomalies: 3 (resolved)', 'CCTV downtime: 2 hours, camera 14', 'Recommendation: replace door controller at loading bay'])
+    ],
+    finance: [
+      X('Budget_Plan_FY' + (Y + 1) + '.xlsx', 'Budget', [['Cost Centre', 'Category', 'Q1', 'Q2', 'Q3', 'Q4'], ['CC-110 IT', 'Software licences', 42000, 18000, 18000, 21000], ['CC-110 IT', 'Hardware refresh', 35000, 0, 27000, 0], ['CC-210 HR', 'Training', 9000, 12000, 7500, 6000]]),
+      P('Invoice_INV-' + Y + '-0927.pdf', 'Invoice INV-' + Y + '-0927', ['Vendor: Northwind Office Supplies', 'Amount due: 4,860.00', 'Payment terms: 30 days']),
+      P('Purchase_Order_PO-' + Y + '-1188.pdf', 'Purchase Order PO-' + Y + '-1188', ['Supplier: Contoso Hardware Ltd.', 'Items: 12 x 27-inch monitors', 'Approved by: Procurement Manager'])
+    ],
+    campaign: [
+      P('Brand_Guidelines_v3.pdf', 'Brand Guidelines v3', ['Logo usage and clear space', 'Colour palette and typography', 'Tone of voice for external communication']),
+      D('Press_Release_Product_Launch.docx', 'Press Release - Product Launch', ['For immediate release', 'Innomick announces the next release of its document platform', 'Media contact: Corporate Communications']),
+      D('Event_Plan_Annual_Townhall.docx', 'Event Plan - Annual Townhall', ['Venue: Main auditorium', 'Agenda owner: Executive Office', 'Run sheet and logistics checklist attached'])
+    ],
+    equipment: [
+      D('SOP_Document_Control_Rev4.docx', 'SOP - Document Control (Rev 4)', ['Purpose: Control creation, review and approval of documents', 'Scope: All departments using the DMS', 'Responsibilities, procedure steps and records']),
+      P('Equipment_Test_Certificate_UPS-02.pdf', 'Equipment Test Certificate - UPS-02', ['Test type: Load and battery autonomy', 'Result: Pass', 'Next test due: ' + (Y + 1) + '-06-30']),
+      X('Equipment_Maintenance_Log_' + Y + '.xlsx', 'Log', [['Date', 'Equipment', 'Work Done', 'Technician', 'Next Due'], [Y + '-08-12', 'UPS-02', 'Battery check', 'Facilities', Y + '-11-12'], [Y + '-09-03', 'Generator G1', 'Oil and filter change', 'Facilities', Y + '-12-03'], [Y + '-10-21', 'CRAC Unit 1', 'Filter replacement', 'Vendor', (Y + 1) + '-01-21']])
+    ],
+    software: [
+      D('Change_Request_CR-' + Y + '-042.docx', 'Change Request CR-' + Y + '-042', ['Change: Upgrade document viewer library', 'Risk: Low', 'Rollback plan: Restore previous build']),
+      P('User_Manual_DMS_Portal.pdf', 'User Manual - DMS Portal', ['1. Signing in and navigation', '2. Uploading and tagging documents', '3. Approvals and version history']),
+      D('Incident_Report_INC-' + Y + '-0714.docx', 'Incident Report INC-' + Y + '-0714', ['Impact: Email delays for 40 minutes', 'Root cause: Expired relay certificate', 'Status: Resolved'])
+    ],
+    compliance: [
+      X('Compliance_Checklist_Data_Protection.xlsx', 'Checklist', [['Control', 'Requirement', 'Evidence', 'Status'], ['DP-01', 'Records of processing kept', 'ROPA register', 'Compliant'], ['DP-02', 'Retention schedule applied', 'DMS retention policy', 'Compliant'], ['DP-03', 'Annual staff awareness', 'Training records', 'Partial']]),
+      P('Risk_Assessment_Cloud_Migration.pdf', 'Risk Assessment - Cloud Migration', ['Top risks: data residency, access control, vendor lock-in', 'Residual risk: Medium', 'Owner: IT Governance']),
+      P('Trade_License_Renewal_' + Y + '.pdf', 'Trade License Renewal ' + Y, ['Licence type: Commercial', 'Valid until: ' + (Y + 1) + '-12-31', 'Issued to: Innomick Technologies'])
+    ],
+    contract: [
+      P('Service_Agreement_Contoso_IT_Support.pdf', 'Service Agreement - IT Support', ['Parties: Innomick Technologies and Contoso Ltd.', 'Term: 24 months', 'Service levels: P1 response within 1 hour']),
+      D('Supplier_Registration_Form_Northwind.docx', 'Supplier Registration - Northwind', ['Company registration and tax details', 'Bank details verified by Finance', 'Categories: Office supplies']),
+      X('Warehouse_Stock_Report_Nov-' + Y + '.xlsx', 'Stock', [['SKU', 'Item', 'On Hand', 'Reorder Level'], ['WH-3001', 'A4 paper (box)', 140, 50], ['WH-3002', 'Toner cartridge 26A', 18, 10], ['WH-3003', 'Archive box', 75, 40]])
+    ],
+    employee: [
+      D('Employment_Contract_Template_' + Y + '.docx', 'Employment Contract (Template)', ['Position, start date and probation', 'Remuneration and benefits', 'Confidentiality and notice period']),
+      P('Performance_Review_Mid-Year_' + Y + '.pdf', 'Mid-Year Performance Review ' + Y, ['Objectives reviewed: 5', 'Overall rating: Meets expectations', 'Development plan agreed']),
+      X('Training_Records_' + Y + '.xlsx', 'Records', [['Employee', 'Course', 'Completed', 'Expires'], ['Ayesha Malik', 'Fire safety', Y + '-03-14', (Y + 1) + '-03-14'], ['Daniel Okafor', 'First aid', Y + '-05-02', (Y + 2) + '-05-02'], ['Priya Nair', 'Data protection', Y + '-07-19', (Y + 1) + '-07-19']])
+    ],
+    correspondence: [
+      D('Internal_Memo_Office_Relocation.docx', 'Internal Memo - Office Relocation', ['To: All staff', 'From: Administration', 'The 4th floor teams move to the new wing from next month.']),
+      D('Meeting_Minutes_Management_Review.docx', 'Minutes - Management Review Meeting', ['Attendees: Department heads', 'Decisions: approve DMS rollout phase 2', 'Actions: 6 (owners assigned)']),
+      P('Information_Security_Policy_v2.1.pdf', 'Information Security Policy v2.1', ['Purpose and scope', 'Acceptable use and access control', 'Policy owner: IT Governance'])
+    ]
+  };
+  var GENERIC = ['correspondence', 'finance', 'facility', 'software', 'compliance', 'inspection', 'employee', 'campaign', 'contract', 'equipment', 'training'];
+  var turn = {}, used = {}, gi = 0;
+  function nextFrom(group) {
+    var list = POOL[group] || POOL.correspondence, i = (turn[group] || 0) % list.length;
+    turn[group] = (turn[group] || 0) + 1;
+    var spec = Object.assign({}, list[i]), n = (used[spec.name] = (used[spec.name] || 0) + 1);
+    if (n > 1) spec.name = spec.name.replace(/(\.[a-z0-9]+)$/i, ' (' + n + ')$1');
+    return spec;
+  }
+  window.__demoUploadHook = function (input) {
+    if (input.id !== 'mainDeviceFileInput' && input.id !== 'realFileInput') return null;
+    var state = typeof AppState !== 'undefined' ? AppState : {};
+    var sel = document.getElementById('uploadCategorySelect');
+    var cat = (input.id === 'realFileInput' && sel && sel.value) || state.pendingUploadDefaultCategory || '';
+    var map = typeof UPLOAD_CATEGORY_FIELDS !== 'undefined' ? UPLOAD_CATEGORY_FIELDS : {};
+    var group = map[cat];
+    if (!group) { group = GENERIC[gi % GENERIC.length]; gi++; }
+    var spec = nextFrom(group);
+    // Picking again from the open form always gives a different document than the one attached now
+    var current = (document.getElementById('uploadAttachedFileName') || {}).textContent;
+    if (input.id === 'realFileInput' && current && current.trim() === spec.name) spec = nextFrom(group);
+    var dept = state.activeDepartment || 'Information Technology';
+    if (spec.lines) spec.lines = spec.lines.concat(['Department: ' + dept]);
+    return spec;
+  };
+})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Innomick Technologies - Document Management System</title>
   <meta name="description" content="Innomick Technologies Enterprise Document Management System (DMS) Prototype powered by modern SharePoint architecture.">
@@ -6137,7 +6365,7 @@ select.sp-form-input.is-readonly {
             <label class="sp-upload-form-label">Attach file</label>
             <div class="sp-upload-form-control">
               <div class="sp-upload-file-chip-box" style="width: 100%;">
-                <div class="sp-file-attachment-chip" style="width: 100%; display: flex; align-items: center; justify-content: space-between; background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 4px; padding: 6px 12px; cursor: pointer;" onclick="document.getElementById('realFileInput').click()" title="Click to browse different file">
+                <div class="sp-file-attachment-chip" style="width: 100%; display: flex; align-items: center; justify-content: space-between; background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 4px; padding: 6px 12px; cursor: pointer;" onclick="document.getElementById('realFileInput').click()" title="Click to attach a different sample file">
                   <div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
                     <span id="uploadAttachedFileIcon" style="display: flex; align-items: center;">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="#0284c7" style="flex-shrink: 0;">
@@ -21348,7 +21576,7 @@ function triggerDeviceUpload(event, sourceContext, defaultCategory) {
 
   const fileInput = document.getElementById('mainDeviceFileInput');
   if (fileInput) {
-    // Trigger the native OS file browser: user picks a file, then handleMainDeviceFileSelected opens the upload document modal
+    // Demo: no OS picker opens; a sample document is attached automatically, then handleMainDeviceFileSelected opens the upload document modal
     fileInput.click();
   } else {
     openUploadModal(AppState.pendingUploadDefaultCategory, AppState.currentUploadSource);
@@ -21368,11 +21596,11 @@ function handleMainDeviceFileSelected(input) {
       iconSpan.innerHTML = getFileIconSvg(ext);
     }
     AppState.attachedLocalFile = file;
-    showToast(`File "${file.name}" selected from device.`, 'info');
+    showToast(`File "${file.name}" attached.`, 'info');
   }
   // Clear the picker so choosing the same file again still fires onchange
   input.value = '';
-  // Open the Upload Document details modal now that the file has been chosen from device
+  // Open the Upload Document details modal now that the file has been attached
   openUploadModal(AppState.pendingUploadDefaultCategory, AppState.currentUploadSource);
 }
 
@@ -21687,7 +21915,7 @@ function handleUploadStep1Next(event) {
     findingsSummary: dynFindingsSummary,
     actionStatus: dynActionStatus,
     amount: dynAmount,
-    size: '1.2 MB',
+    size: (AppState.attachedLocalFile instanceof File) ? (AppState.attachedLocalFile.size >= 1048576 ? (AppState.attachedLocalFile.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(AppState.attachedLocalFile.size / 1024)) + ' KB') : '1.2 MB',
     location: AppState.currentUploadSource === 'my-files' ? 'My Files' : AppState.currentUploadSource === 'my-organization' ? 'My Organization' : 'My Department',
     favorite: false,
     isCheckedOut: false,

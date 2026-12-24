@@ -1,6 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- demo-upload:start --><script>
+/* Demo upload: every "choose file" opens no device picker; a dummy file that fits the field is attached instead.
+   Per-app override: window.__demoUploadHook = (input, info) => spec | spec[] | File | File[] | Promise | null
+   spec = { kind:'excel'|'csv'|'word'|'pdf'|'image'|'text'|'html', name:'X.xlsx', rows:[[...]], sheets:{Name:[[...]]}, text:'...' } */
+(function () {
+  if (window.__demoUpload) return;
+  var enc = new TextEncoder();
+  var CRC = (function () { var t = [], c, n, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u) { var c = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) { // files: [[path, string]] -> Uint8Array (stored, no compression)
+    var parts = [], central = [], off = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f[0]), data = typeof f[1] === 'string' ? enc.encode(f[1]) : f[1], crc = crc32(data);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    var csize = central.reduce(function (s, a) { return s + a.length; }, 0);
+    var e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    var all = parts.concat(central, [new Uint8Array(e.buffer)]), len = all.reduce(function (s, a) { return s + a.length; }, 0), out = new Uint8Array(len), p = 0;
+    all.forEach(function (a) { out.set(a, p); p += a.length; });
+    return out;
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function colName(i) { var s = ''; i++; while (i) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function xlsx(sheets) {
+    if (window.XLSX && window.XLSX.utils && window.XLSX.write) {
+      var wb = XLSX.utils.book_new();
+      Object.keys(sheets).forEach(function (n) { XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheets[n]), n.slice(0, 31)); });
+      return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }));
+    }
+    var names = Object.keys(sheets), files = [];
+    files.push(['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>']);
+    files.push(['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>']);
+    files.push(['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map(function (n, i) { return '<sheet name="' + esc(n.slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>']);
+    files.push(['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '</Relationships>']);
+    names.forEach(function (n, i) {
+      var rows = sheets[n].map(function (r, ri) { return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) { var ref = colName(ci) + (ri + 1); return typeof v === 'number' ? '<c r="' + ref + '"><v>' + v + '</v></c>' : '<c r="' + ref + '" t="inlineStr"><is><t>' + esc(v) + '</t></is></c>'; }).join('') + '</row>'; }).join('');
+      files.push(['xl/worksheets/sheet' + (i + 1) + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rows + '</sheetData></worksheet>']);
+    });
+    return zip(files);
+  }
+  function docx(title, lines) {
+    var body = [title].concat(lines || []).map(function (l, i) { return '<w:p>' + (i === 0 ? '<w:pPr><w:pStyle w:val="Title"/></w:pPr>' : '') + '<w:r>' + (i === 0 ? '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>' : '') + '<w:t xml:space="preserve">' + esc(l) + '</w:t></w:r></w:p>'; }).join('');
+    return zip([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr/></w:body></w:document>']
+    ]);
+  }
+  function pdf(title, lines) {
+    var txt = [title].concat(lines || []), y = 780, stream = 'BT /F1 18 Tf 60 ' + y + ' Td (' + pdfEsc(txt[0]) + ') Tj ET';
+    txt.slice(1).forEach(function (l, i) { stream += ' BT /F1 11 Tf 60 ' + (y - 34 - i * 18) + ' Td (' + pdfEsc(l) + ') Tj ET'; });
+    var objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    var out = '%PDF-1.4\n', offs = [];
+    objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var x = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF';
+    return enc.encode(out);
+  }
+  function pdfEsc(s) { return String(s).replace(/[^\x20-\x7E]/g, '-').replace(/([()\\])/g, '\\$1'); }
+  var PNG = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAAEV0lEQVR42u3df0yUdRzA8c/z3MGFwLHCyU8h+XWUw+uAxBFoqLQ1hpksWUxd9mMuK9kyt6LmlqRZral/2MYyWzm3zFg0WBMUxIWmDsjVFE5+iJgJ8jODWB3PXX8c3tgdnMzmhvB+/XXs+d73+929eZ5nsPGgdN0aFMxcKh8BgUFgEBgEBoFBYIynn+yA6YPtfDr3Eet7OziDuURj9lyi73juYzq4452UM5hLNAgMAoPAIDAIDAITGAQGgUFgEBgEBoEJDAKDwCAwCAwCg8AgMIFBYBAYBAaBQWAQmMAgMGQG/QH4/3Gx68anNVU2za5X1V25q8OMQSJy9JeG949V1G7ZOtc/QEQW7d6RFW/al5fvfMtbZd9VNV/69e3tImLeXbwoIkJEGbVrRdlPJ4VHpH6yq35b0fglbo8REVmekLgxLd352jXSy/yemznSWH/0QoNeVQMNDxTnPBNqNHpZgsBSVP59Sf66UKOxsvnSRycq965ZKyI1LdYNjy851dqSZ7aIiK9Of6WvV3PYdYrqEMe1gQFf3diufHS6Q+tfFJHLN7vfKS8rfWmT5xKuMZPxMr/bZk63tx23Nn3zwst6Vff5mZ/erSj7omDDVJaYvZfovuHhf0ZHRWRFgmldapqIjNhsI7Z/n7Ok1LZYXcMWhoX/9sd1EWnq6jKFhHjOkzAv5PfBgbvexmTzu23m4NnThcuW61WdiBSkLjbo9ZrDzj3YmzezVhZ8faCooqyhszM1KlpE6tpbM2PjFwTPvT44YNM057CMmLi6tlbn0YyYOM95fr7S/kho6F1vY7L53TbT0nPTld/f1/DZ2gKdonIP9maN2bLSlHjc2ryz6sfsxEffWJpVbW1q6u6qbLrYPfTX+asdT8TEOgMcrj//+tKssx3tBSmLXW+3adr6QwcdDgk0GHbmrJ5wCeeY299P2ZbI+RMGnnB+t81o9rHz9ctzZ2ouN/cMDR17dcsUl5iNgfv/Hr7a32eJjMozW7LiE3JL9m/OXNbR3/fDK5tFpK6ttbbF6gwc5OenKsqNW3+KSIDBMPX76xTHTDi/5rC7bSb6oWBrd3dSeMTGtPQ8c3LG3o+nvsRsvEQrohSWfuv8WAdHRsKCghqvdSaGjF1pU6Ki69pbXYMzY+P2nDyRviD2Hm3Gc37PzeQnp+47VTNq10TkcP05VVH5McmbB+fMKc5ZVVh6xKD30anKh7nPll5oXPJwjPOon49PsH9AW2+P88sn4017TlaXb3rN+5w2TXv+qwPO18mRUdtWPDX++vlYxPyty7MnfKPn/NXWZrfNLAwLb+vtyS3ZPy/QuCrJrFdVz7uAlyWmJ2Wy/9ngesIWD0KT++FBaDyrUvhVJQgMAoPAIDAIDAKDwAQGgUFgEBgEBoFBYAKDwCAwCAwCg8AgMIFBYBAYBAaBQWAQGAQmMAgMAoPAIDDk3jxlx/WYD3AGg8CQ6fGcLHAGg8AgMAgMAoPABMYM9B/RTb8kh0HpcgAAAABJRU5ErkJggg==';
+  var MIME = { excel: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv', word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pdf: 'application/pdf', image: 'image/png', text: 'text/plain', html: 'text/html' };
+  var EXT = { excel: '.xlsx', csv: '.csv', word: '.docx', pdf: '.pdf', image: '.png', text: '.txt', html: '.html' };
+  var today = new Date().toISOString().slice(0, 10);
+  function build(spec) {
+    var kind = spec.kind || 'pdf', title = spec.title || (spec.name || 'Sample document').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
+    var name = spec.name || (title.replace(/\s+/g, '_') + EXT[kind]);
+    var lines = spec.lines || ['Demo sample file - attached automatically by the prototype.', 'Prepared: ' + today, 'Reference: DEMO-' + Math.floor(1000 + Math.random() * 9000)];
+    var data;
+    if (kind === 'excel') data = xlsx(spec.sheets || { Sheet1: spec.rows || [['Item Code', 'Item Name', 'Quantity', 'Unit Price'], ['ITM-1001', 'Sample Item A', 10, 12.5], ['ITM-1002', 'Sample Item B', 4, 30], ['ITM-1003', 'Sample Item C', 25, 1.75]] });
+    else if (kind === 'csv') data = enc.encode((spec.rows || [['Item Code', 'Item Name', 'Quantity'], ['ITM-1001', 'Sample Item A', 10]]).map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n'));
+    else if (kind === 'word') data = docx(title, lines);
+    else if (kind === 'image') data = Uint8Array.from(atob(PNG), function (c) { return c.charCodeAt(0); });
+    else if (kind === 'text') data = enc.encode(spec.text || [title].concat(lines).join('\n'));
+    else if (kind === 'html') data = enc.encode(spec.text || '<html><body><h1>' + esc(title) + '</h1>' + lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</body></html>');
+    else { kind = 'pdf'; data = pdf(title, lines); }
+    return new File([data], name, { type: MIME[kind], lastModified: Date.now() });
+  }
+  function ctxText(input) {
+    var el = input, t = '';
+    for (var i = 0; i < 4 && el && t.length < 40; i++) { el = el.parentElement; if (el) t = (el.innerText || el.textContent || '').trim(); }
+    return t.slice(0, 400);
+  }
+  function guessKind(input, ctx) {
+    var acc = (input.getAttribute('accept') || '').toLowerCase();
+    if (/image\//.test(acc) || /^(\.(png|jpe?g|gif|bmp|svg|webp),?\s*)+$/.test(acc)) return 'image';
+    if (/xls|csv|spreadsheet/.test(acc)) return /xlsx|xls/.test(acc) ? 'excel' : 'csv';
+    if (/docx?|word/.test(acc)) return 'word';
+    if (/pdf/.test(acc)) return 'pdf';
+    if (/htm|txt/.test(acc)) return 'word';
+    if (/excel|xlsx|spreadsheet|import|bulk|migration|template/i.test(ctx)) return 'excel';
+    if (/word|docx/i.test(ctx)) return 'word';
+    if (/photo|image|logo|picture/i.test(ctx)) return 'image';
+    return 'pdf';
+  }
+  function guessTitle(ctx, kind) {
+    var keys = [['quotation|quote|price offer', 'Quotation'], ['msds|safety data', 'Safety Data Sheet'], ['certificate|iso|ce mark', 'Certificate'], ['invoice', 'Invoice'], ['purchase order|\\bpo\\b', 'Purchase Order'], ['contract', 'Contract Document'], ['specification|spec sheet|datasheet', 'Product Specification'], ['budget', 'Budget Approval'], ['brochure|catalogue|catalog', 'Product Brochure'], ['template', 'Template'], ['policy', 'Policy Document'], ['report', 'Report'], ['supporting', 'Supporting Document'], ['his|extract', 'HIS Extract'], ['import|bulk|migration', 'Import Data']];
+    for (var i = 0; i < keys.length; i++) if (new RegExp(keys[i][0], 'i').test(ctx)) return keys[i][1];
+    return kind === 'excel' ? 'Import Data' : kind === 'image' ? 'Sample Image' : 'Sample Document';
+  }
+  function toFiles(r, input, info) {
+    if (!r) return null;
+    if (!Array.isArray(r)) r = [r];
+    return r.map(function (x) { return x instanceof File ? x : x instanceof Blob ? new File([x], 'sample', { type: x.type }) : build(x); });
+  }
+  function defaults(input, info) {
+    var kind = info.kind, title = guessTitle(info.context, kind), stamp = today.replace(/-/g, '');
+    var first = { kind: kind, title: title, name: title.replace(/\s+/g, '_') + '_' + stamp + EXT[kind] };
+    if (input.multiple && kind === 'pdf') return [first, { kind: 'word', title: 'Product Specification', name: 'Product_Specification_' + stamp + '.docx' }];
+    return [first];
+  }
+  function attach(input) {
+    if (input.disabled) return;
+    var ctx = ctxText(input), info = { kind: input.getAttribute('data-demo-kind') || guessKind(input, ctx), context: ctx, accept: input.getAttribute('accept') || '', multiple: !!input.multiple };
+    Promise.resolve(window.__demoUploadHook ? window.__demoUploadHook(input, info) : null).then(function (r) {
+      var files = toFiles(r, input, info) || toFiles(defaults(input, info), input, info);
+      if (!input.multiple) files = files.slice(0, 1);
+      var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }).catch(function (e) { console.warn('demo upload', e); });
+  }
+  var P = HTMLInputElement.prototype, oClick = P.click, oPick = P.showPicker;
+  P.click = function () { if (this.type === 'file') return attach(this); return oClick.apply(this, arguments); };
+  if (oPick) P.showPicker = function () { if (this.type === 'file') return attach(this); return oPick.apply(this, arguments); };
+  window.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'INPUT' && t.type === 'file') { e.preventDefault(); attach(t); }
+  }, true);
+  window.__demoUpload = { attach: attach, build: build };
+})();
+</script><!-- demo-upload:end -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contract Management System — Demo</title>
@@ -1625,6 +1766,57 @@ main{min-width:0}
 </div>
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
+<script>
+/* CMS: which dummy file each upload gets (see demo-upload shim above) */
+window.__demoUploadHook = function (input, info) {
+  var tag = input.getAttribute('data-demo') || '', slot = input.getAttribute('data-demo-slot') || '', cid = input.getAttribute('data-demo-id') || '';
+  var u = function (s) { return String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, ''); };
+  var c = cid && typeof byId === 'function' ? byId(cid) : null, ref = c ? (c.cid || c.ref || '') : '';
+  var sfx = ref ? '_' + u(ref) : '';
+  var meta = function (title) { return [title, ref ? 'Contract Reference: ' + ref : 'Contract Management System', c && c.title ? 'Contract: ' + c.title : '', c && c.vendor ? 'Vendor: ' + c.vendor : '', 'Demo sample document - attached automatically by the prototype.'].filter(Boolean); };
+  if (tag === 'xl') return xlDemoWorkbook();
+  if (tag === 'tpl') {
+    var type = (ST.te && ST.te.type) || 'Service', t = TEMPLATES.find(function (x) { return x.type === type && tplDesign(x); }) || TEMPLATES[0];
+    var box = document.createElement('div');
+    box.innerHTML = tplDesign(t).replace(/<\/(p|td|tr|h\d|li|div)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n');
+    var lines = (box.textContent || '').split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    return { kind: 'word', name: type + '_Contract_Template_v2.docx', title: lines.shift() || type + ' Contract Template', lines: lines };
+  }
+  if (tag === 'draft') return { kind: 'word', name: 'Contract_Draft' + sfx + '.docx', title: 'Contract Draft', lines: meta('Updated contract draft for review.') };
+  if (tag === 'ack') return { kind: 'pdf', name: 'Vendor_Acknowledgment_Letter' + sfx + '.pdf', title: 'Vendor Acknowledgment Letter', lines: meta('The vendor acknowledges receipt of the notice.') };
+  if (tag === 'signed') {
+    var nm = slot === 'contract' ? 'Legal_Signed_Contract' : slot === 'letter' ? 'Signed_Contract_Request_Letter' : 'Signed_' + u(slot);
+    return { kind: 'pdf', name: nm + sfx + '.pdf', title: nm.replace(/_/g, ' '), lines: meta('Signed copy.') };
+  }
+  if (tag === 'slot') {
+    var draft = /Draft$/.test(slot) && !/Signed/.test(slot);
+    return { kind: draft ? 'word' : 'pdf', name: u(slot) + (draft ? '.docx' : '.pdf'), title: slot, lines: meta(slot) };
+  }
+  if (tag === 'support') return [
+    { kind: 'pdf', name: 'Vendor_Quotation' + sfx + '.pdf', title: 'Vendor Quotation', lines: meta('Commercial offer from the vendor.') },
+    { kind: 'excel', name: 'Price_Comparison' + sfx + '.xlsx', rows: [['Vendor', 'Item', 'Price (USD)'], ['Vendor A', 'Annual service', 12500], ['Vendor B', 'Annual service', 13900]] }];
+  return null;
+};
+/* An import workbook that passes the import rules: the app's own sample contracts, written in the template columns */
+function xlDemoWorkbook() {
+  var used = {}; (ST.contracts || []).forEach(function (c) { used[c.cid] = used[c.ref] = 1; });
+  var uniq = function (ref) { var r = ref, n = 1; while (used[r]) { n++; r = ref.replace(/\/(\d+)\/(\d+)$/, function (m, a, y) { return '/' + String(+a + n * 100).padStart(3, '0') + '/' + y; }); if (n > 50) break; } used[r] = 1; return r; };
+  var rows = [XL_COLS];
+  XL_SAMPLE().forEach(function (k) {
+    var ref = uniq(k.ref), f = k.vs[0];
+    k.vs.forEach(function (v, i) {
+      var vend = f.vendors || [], o = {
+        ContractReferenceNo: ref, Order: i + 1, VersionType: v.kind, AddendumNumber: v.addendum || '', ContractName: k.title, ContractType: k.type, ContractValue: v.value,
+        NoticePeriodInMonths: v.notice || 1, ActualStartDate: xlDate(v.aStart), ActualEndDate: xlDate(v.aEnd), Budgeted: f.budget ? 'Budgeted' : 'Non-Budgeted', BudgetCode: f.budget ? f.budgetCode : '',
+        Renewable: f.renewable ? 'Yes' : 'No', Extendable: f.extendable ? 'Yes' : 'No', ContractDescription: k.title, ProcurementMode: f.mode, VendorJustification: f.mode === 'Single Source' ? (f.vendorJust || 'Current supplier.') : '',
+        RecommendedVendor: f.mode === 'Competitive Bidding' ? 'Vendor' + ((f.rec || 0) + 1) : '', RecommendationJustification: f.recJust || 'Imported from the legacy contract register.' };
+      vend.forEach(function (x, j) { o['Vendor' + (j + 1) + 'Name'] = x.name; o['Vendor' + (j + 1) + 'Price'] = x.price; });
+      rows.push(XL_COLS.map(function (c) { return o[c] == null ? '' : o[c]; }));
+    });
+  });
+  return { kind: 'excel', name: 'Contract_Register_Import.xlsx', sheets: { 'Sample Data': rows, 'Master Sheet': [['Column Name', 'Notes'], ['ContractReferenceNo', 'Unique Contract Reference']] } };
+}
+</script>
 
 <script>
 // The ten standard contract templates (bilingual English / Arabic where noted). Placeholders in {braces} are filled from the request form.
@@ -3134,7 +3326,7 @@ function tplEditor(te) {
       <div class="tpl-ed-name-row"><label for="te_name">Template Name</label><input class="tpl-ed-name" id="te_name" placeholder="Enter Template Name" value="${esc(te.name)}" oninput="ST.te.name=this.value"></div>
       <div class="tpl-ed-upload-label">${te.fileName ? 'Uploaded' : 'Upload'} Contract Template</div>
       ${te.fileName ? `<div class="tpl-file-chip"><span class="tpl-file-icon">&#128196;</span><div class="tpl-file-text"><strong>${esc(te.fileName)}</strong><em>${kb}</em></div><button class="tpl-file-remove" title="Remove file" onclick="Object.assign(ST.te,{fileName:'',fileSize:0,designHtml:'',placeholders:[]});render()">&#10005;</button></div>`
-        : `<label class="file-drop-zone tpl-drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();tplUpload(event.dataTransfer.files[0])"><span style="font-size:20px;color:#64748b">&#8679;</span><b>Browse</b><small>Drag &amp; drop file here, or browse</small><small class="muted">Supports: Docx (Max 50MB)</small><input type="file" accept=".docx,.doc,.htm,.html,.txt" style="display:none" onchange="tplUpload(this.files[0])"></label>`}</div>
+        : `<label class="file-drop-zone tpl-drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();tplUpload(event.dataTransfer.files[0])"><span style="font-size:20px;color:#64748b">&#8679;</span><b>Browse</b><small>Drag &amp; drop file here, or browse</small><small class="muted">Supports: Docx (Max 50MB)</small><input type="file" data-demo="tpl" accept=".docx,.doc,.htm,.html,.txt" style="display:none" onchange="tplUpload(this.files[0])"></label>`}</div>
     ${te.placeholders.length ? `<div class="tpl-ed-card"><table class="tpl-map"><thead><tr><th>Placeholder Detected</th><th>Mapped with</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : te.fileName && isNew ? '<div class="tpl-ed-card muted">No placeholders were found in this document.</div>' : ''}</div>`;
 }
@@ -3727,7 +3919,7 @@ function saveMgr(id) {
 }
 const SINGLE_SRC = (c, dis, id) => `<label class="cd-chk"><input type="checkbox" ${!c.competitive ? 'checked' : ''} ${dis} onchange="setYN('${id}','competitive',!this.checked)"> Single Source</label>`;
 function uploadDraft(id) {
-  const i = document.createElement('input'); i.type = 'file'; i.accept = '.doc,.docx,.pdf';
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.doc,.docx,.pdf'; i.dataset.demo = 'draft'; i.dataset.demoId = id;
   i.onchange = () => { const f = i.files[0]; if (!f) return; byId(id).draftPending = f.name; render(); };
   i.click();
 }
@@ -3798,7 +3990,7 @@ function signedCard(c, t, sub, key) {
   return `<div class="sg-card"><h4>${t}</h4><small>${sub}</small>${f ? `<span class="sg-file">📄 ${esc(f)}${mine ? `<button title="Remove" onclick="removeSigned('${id}','${key}')">×</button>` : ''}</span>` : mine ? `<button class="sg-btn" onclick="uploadSigned('${id}','${key}')">⇪ Select File</button>` : '<span class="muted" style="font-size:13px">Not uploaded yet.</span>'}</div>`;
 }
 function pickAck(id) {
-  const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,.doc,.docx,.png,.jpg';
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,.doc,.docx,.png,.jpg'; i.dataset.demo = 'ack'; i.dataset.demoId = id;
   i.onchange = () => { const f = i.files[0]; if (!f) return; byId(id).ackFile = f.name; render(); };
   i.click();
 }
@@ -3810,7 +4002,7 @@ function supportingTab(c) {
     ${docs.length ? `<div class="sd-list">${docs.map((d, i) => `<div class="sd-row"><span class="sd-fi">📄</span><div class="sd-nm"><b>${esc(d.name)}</b><small>Uploaded by ${esc(P(d.by).name)} · ${dLong(d.at)}</small></div>
       <button class="pdx-ol" onclick="toast('Opening ${esc(d.name).replace(/'/g, '')}')">View</button>${d.by === ST.user ? `<button class="sd-del" title="Remove" onclick="removeSupporting('${id}',${i})">×</button>` : ''}</div>`).join('')}</div>` : up ? '' : '<div class="empty">No supporting documents uploaded yet.</div>'}</div>`;
 }
-function pickSupporting(id) { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.onchange = () => addSupportingFiles(id, i.files); i.click(); }
+function pickSupporting(id) { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.dataset.demo = 'support'; i.dataset.demoId = id; i.onchange = () => addSupportingFiles(id, i.files); i.click(); }
 function addSupportingFiles(id, files) {
   const c = byId(id), ok = [...files].filter(f => f.size <= 50 * 1024 * 1024);
   if (ok.length < files.length) toast('Files over 50MB were skipped', true);
@@ -4305,7 +4497,7 @@ function contractHistory(c, versions) {
   }).join('')}</div></div>`;
 }
 function uploadSigned(id, key) {
-  const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,.doc,.docx';
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,.doc,.docx'; i.dataset.demo = 'signed'; i.dataset.demoSlot = key; i.dataset.demoId = id;
   i.onchange = () => { const f = i.files[0]; if (!f) return; const c = byId(id); (c.signed = c.signed || {})[key] = f.name; toast(`${f.name} uploaded`); render(); };
   i.click();
 }
@@ -4696,7 +4888,7 @@ function pgImportBuilder(a, qs) {
   const card = (v, i) => {
     const f = v.f, K = KIND[v.kind], src = isSrc(v.kind), ds = docSlots(v.kind), errs = ibErrors(i), ch = ibChrono(i);
     const slot = s => { const d = ib.docs[i + '|' + s], k = (i + '|' + s).replace(/'/g, ''); return `<div class="ibs"><div class="ibs-t">${esc(s.replace(/^(Signed )?New /, '$1'))}</div><div class="ibs-h">${IB_HINT(s)}</div>
-      ${d ? `<div class="ibs-file">📄 <span>${esc(d)}</span><button onclick="ibDoc(${i},'${s}',false)">Remove File</button></div>` : `<label class="ibs-drop"><svg class="ibs-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/></svg><span>Click to browse</span><small>Supports: Docx, Pdf (Max 50MB)</small><input type="file" accept=".doc,.docx,.pdf" hidden onchange="ibDocFile('${k}',this.files[0])"></label>`}</div>`; };
+      ${d ? `<div class="ibs-file">📄 <span>${esc(d)}</span><button onclick="ibDoc(${i},'${s}',false)">Remove File</button></div>` : `<label class="ibs-drop"><svg class="ibs-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/></svg><span>Click to browse</span><small>Supports: Docx, Pdf (Max 50MB)</small><input type="file" data-demo="slot" data-demo-slot="${esc(s)}" accept=".doc,.docx,.pdf" hidden onchange="ibDocFile('${k}',this.files[0])"></label>`}</div>`; };
     return `<div class="ibc ${v.open ? 'open' : ''}"><div class="ibc-h" onclick="ST.ib.vs[${i}].open=!ST.ib.vs[${i}].open;render()">${i === 0 ? '<b>Initial Contract Details</b> <span class="ib-dot">·</span>' : ''}<span class="ib-tag ${v.kind}">${K.toUpperCase()}</span>
         <span style="flex:1"></span>${i ? `<button class="ib-rm" onclick="event.stopPropagation();ibRemove(${i})">Remove</button>` : ''}<span class="pdx-arr ${v.open ? 'open' : ''}">${PDI.arrow}</span></div>
       ${v.open ? `<div class="ibc-b">${!src ? `<div class="ib-inh"><span><small>Reference ID</small>${esc(root.ref || '—')}</span><span><small>Contract Name</small>${esc(root.title || '—')}</span><span><small>Type</small>${esc(root.type)}</span><span><small>Vendor Name</small>${esc((root.vendors[root.sel || 0] || {}).name || '—')}</span></div>` : ''}
@@ -4720,7 +4912,7 @@ function pgImportBuilder(a, qs) {
           ${ta(i, 'recJust', 'Recommendation Justification', true, 'Type Recommendation Justification here...')}</div>` : ''}
         <div class="ib-div"><span>Legal Signed Documents</span></div><div class="ibs-grid">${ds.legal.map(slot).join('')}</div>
         ${ds.draft.length ? `<div class="ib-div"><span>Draft Documents</span></div><div class="ibs-grid">${ds.draft.map(slot).join('')}</div>` : ''}
-        <div class="ib-div"><span>Supporting Documents</span></div><label class="ibs-drop wide"><svg class="ibs-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/></svg><span>Drag &amp; drop files here, or click to browse</span><small>Supports: Docx, Pdf, Xlsx, Ppt, etc. (Max 50MB)</small><input type="file" multiple hidden onchange="ibSupFiles(${i},this.files)"></label>
+        <div class="ib-div"><span>Supporting Documents</span></div><label class="ibs-drop wide"><svg class="ibs-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/></svg><span>Drag &amp; drop files here, or click to browse</span><small>Supports: Docx, Pdf, Xlsx, Ppt, etc. (Max 50MB)</small><input type="file" data-demo="support" multiple hidden onchange="ibSupFiles(${i},this.files)"></label>
         ${Object.keys(ib.docs).filter(k => k.startsWith(i + '|Supporting')).map(k => `<div class="ibs-file sup">📎 <span>${esc(ib.docs[k])}</span><button onclick="delete ST.ib.docs['${k.replace(/'/g, '')}'];render()">Remove File</button></div>`).join('')}
       </div>` : ''}</div>`;
   };
@@ -4991,7 +5183,7 @@ function pgImportExcel() {
   const kb = b => (b / 1024).toFixed(2) + ' KB';
   let body = '';
   if (x.step === 1) body = `<div class="xl-card"><div class="xl-ch"><div><b>Excel Contract Import</b><small>Upload a populated \`.xlsx\` file</small></div><button class="xl-dl" onclick="xlDownloadTemplate()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg> Download Template</button></div>
-      <div class="xl-dropw"><label class="xl-drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();const i=this.querySelector('input');i.files=event.dataTransfer.files;xlPick(i)"><input type="file" accept=".xlsx" style="display:none" onchange="xlPick(this)"><span class="xl-upi">${UPI.replace('width="20" height="20"', 'width="22" height="22"')}</span><b>Drag &amp; Drop Excel Here</b><span>OR</span><span class="btn sm">Browse File</span><small>Supported format: .xlsx only</small></label></div>
+      <div class="xl-dropw"><label class="xl-drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();const i=this.querySelector('input');i.files=event.dataTransfer.files;xlPick(i)"><input type="file" data-demo="xl" accept=".xlsx" style="display:none" onchange="xlPick(this)"><span class="xl-upi">${UPI.replace('width="20" height="20"', 'width="22" height="22"')}</span><b>Drag &amp; Drop Excel Here</b><span>OR</span><span class="btn sm">Browse File</span><small>Supported format: .xlsx only</small></label></div>
       ${x.file ? `<div class="xl-up"><span class="xl-upok">✓</span><div><small>File uploaded</small><b>${esc(x.file.name)}</b></div><span class="xl-upsz">${kb(x.file.size)}</span></div>` : `<div style="text-align:center;margin-top:10px"><a href="javascript:void 0" onclick="xlUseSample()" style="color:#007884;font-size:12.5px">or use the sample workbook (demo)</a></div>`}
       <div class="xl-foot"><button class="xl-b2" onclick="ST.xl=null;go('#/import')">Cancel</button><button class="xl-b1" onclick="xlUpload()">Upload Excel</button></div></div>`;
   if (x.step === 2) body = `<div class="xl-card"><div class="xl-ch"><div><b>Validation Report</b><small>Fix the errors below and upload a corrected workbook before continuing.</small></div><button class="xl-dl" onclick="xlErrorsCsv()">Download Error Report</button></div><hr class="xl-hr">
@@ -5013,8 +5205,8 @@ function pgImportExcel() {
         ${x.open['d' + ri] === false ? '' : `<div class="xl-gb"><div class="xl-bd">${bdFields('xl' + ri, sc.b || '', sc.d || '', `xlScope(${ri},'b',this.value)`, `xlScope(${ri},'d',this.value)`).replace(/<select class="ctl"/g, locked ? '<select class="ctl" disabled' : '<select class="ctl"')}
         ${ri === 0 && x.rows.length > 1 && multi ? `<label class="xl-all" title="${first.b && first.d ? '' : 'Select a Branch and Department first'}"><input type="checkbox" ${x.useAll ? 'checked' : ''} ${first.b && first.d ? '' : 'disabled'} onchange="xlUseAll(this.checked)"> Use this for all contracts</label>` : ''}</div>
         ${r.vs.map((v, vi) => `<div class="xl-ver"><b>${XL_TAG[v.kind][0]}</b><small>${XL_TAG[v.kind][0]} · ${esc(r.title)} · ${Number(v.value).toLocaleString('en-US')}</small>
-          <div class="xl-sg">${xlSlots(v.kind).map(s => { const k = ri + '.' + vi + '|' + s, d = x.docs[k]; return `<div class="xl-sl"><b>${esc(s)}</b>${d ? `<div class="ibs-file">📄 <span>${esc(d)}</span><button onclick="delete xlState().docs['${k}'];render()">Remove File</button></div>` : `<label class="xl-sel">Select File<input type="file" hidden accept=".doc,.docx,.pdf" onchange="xlDocFile('${k}',this.files[0])"></label>`}</div>`; }).join('')}</div>
-          <div class="ib-div"><span>Supporting Documents</span></div><label class="ibs-drop wide">${UPI}<span>Drag &amp; drop files here, or click to browse</span><small>Supports: Docx, Pdf, Xlsx, Ppt, etc. (Max 50MB)</small><input type="file" multiple hidden onchange="xlSupFiles(${ri},${vi},this.files)"></label>
+          <div class="xl-sg">${xlSlots(v.kind).map(s => { const k = ri + '.' + vi + '|' + s, d = x.docs[k]; return `<div class="xl-sl"><b>${esc(s)}</b>${d ? `<div class="ibs-file">📄 <span>${esc(d)}</span><button onclick="delete xlState().docs['${k}'];render()">Remove File</button></div>` : `<label class="xl-sel">Select File<input type="file" data-demo="slot" data-demo-slot="${esc(s)}" hidden accept=".doc,.docx,.pdf" onchange="xlDocFile('${k}',this.files[0])"></label>`}</div>`; }).join('')}</div>
+          <div class="ib-div"><span>Supporting Documents</span></div><label class="ibs-drop wide">${UPI}<span>Drag &amp; drop files here, or click to browse</span><small>Supports: Docx, Pdf, Xlsx, Ppt, etc. (Max 50MB)</small><input type="file" data-demo="support" multiple hidden onchange="xlSupFiles(${ri},${vi},this.files)"></label>
           ${Object.keys(x.docs).filter(k => k.startsWith(ri + '.' + vi + '|Supporting')).map(k => `<div class="ibs-file sup">📎 <span>${esc(x.docs[k])}</span><button onclick="delete xlState().docs['${k}'];render()">Remove File</button></div>`).join('')}</div>`).join('')}</div>`}</div>`; }).join('')}
       <div class="xl-foot"><button class="btn sec" onclick="xlFillAll()">Fill all (demo)</button><span style="flex:1"></span><button class="xl-b2" onclick="xlState().step=3;render()">Back</button><button class="xl-b1" onclick="xlToImport()">Continue to Import</button></div></div>`;
   }
